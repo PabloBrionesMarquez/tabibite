@@ -1,0 +1,61 @@
+# TabiBite · Caddy (pone el HTTPS, sirve la web y el mapa, y pasa al portero lo suyo).
+# Lo genera el instalador a partir de esta plantilla: no lo edites a mano en el servidor.
+{
+	email __CORREO__
+}
+
+www.__DOMINIO__ {
+	redir https://__DOMINIO__{uri} permanent
+}
+
+__DOMINIO__ {
+	@comprimible not path *.pmtiles
+	encode @comprimible zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "geolocation=(self), camera=(), microphone=()"
+		X-Frame-Options "SAMEORIGIN"
+		-Server
+	}
+
+	# Portero: búsquedas, provincias, fichas, avisos y estado
+	handle /v1/* {
+		reverse_proxy 127.0.0.1:8787 {
+			header_up X-Real-IP {remote_host}
+		}
+	}
+	handle /estado {
+		reverse_proxy 127.0.0.1:8787 {
+			header_up X-Real-IP {remote_host}
+		}
+	}
+
+	# Mapa propio: un solo archivo que el navegador pide por trozos
+	handle /mapa/zona.pmtiles {
+		root * /var/lib/tabibite
+		header Cache-Control "public, max-age=86400"
+		header Access-Control-Allow-Origin "https://__DOMINIO__"
+		file_server
+	}
+
+	# La web
+	handle {
+		root * /opt/tabibite/web
+		@duradero path /vendor/* /fonts/* /icons/* /mapa/fuentes/* /mapa/sprites/*
+		header @duradero Cache-Control "public, max-age=604800"
+		@fresco path / /index.html /sw.js /manifest.webmanifest /js/* /css/* /mapa/estilo.json
+		header @fresco Cache-Control "no-cache"
+		file_server
+	}
+
+	log {
+		output file /var/log/caddy/tabibite.log {
+			roll_size 50MiB
+			roll_keep 5
+		}
+		format json
+	}
+}

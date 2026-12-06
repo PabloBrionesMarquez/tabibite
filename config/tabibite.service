@@ -1,0 +1,26 @@
+[Unit]
+Description=TabiBite (portero de la lista)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=tabibite
+Group=tabibite
+EnvironmentFile=/etc/tabibite/tabibite.env
+ExecStart=/usr/bin/node /opt/tabibite/servidor/servidor.mjs
+Restart=always
+RestartSec=3
+MemoryMax=2G
+# Seguridad: solo puede escribir en su carpeta de datos
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/tabibite
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+
+[Install]
+WantedBy=multi-user.target

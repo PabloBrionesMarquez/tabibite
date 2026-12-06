@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Fase de prueba: que Google no la indexe todavía. QUITAR ESTA LÍNEA EL DÍA DEL LANZAMIENTO -->
+<meta name="robots" content="noindex">
+<title>TabiBite · Dónde comer cuando viajas</title>
+<meta name="description" content="La lista de restaurantes de @pbrionesmqz para comer bien allá donde viajes: sitios de toda España recomendados por gente con buen paladar. Busca por provincia, cerca de ti o en el mapa.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="TabiBite">
+<meta property="og:title" content="TabiBite · Dónde comer cuando viajas">
+<meta property="og:description" content="Dónde comer cuando viajas: sitios de toda España recomendados por gente con buen paladar.">
+<meta property="og:image" content="icons/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-logo" viewBox="10 10 80 80"><path fill="#365CE2" d="M14.9 12L16.7 12A2.9 2.9 0 0 0 22.5 12L24.3 12A2.9 2.9 0 0 0 30.1 12L31.9 12A2.9 2.9 0 0 0 37.7 12L39.5 12A2.9 2.9 0 0 0 45.3 12L47.1 12A2.9 2.9 0 0 0 52.9 12L54.7 12A2.9 2.9 0 0 0 60.5 12L62.3 12A2.9 2.9 0 0 0 68.1 12L69.9 12A2.9 2.9 0 0 0 75.7 12L77.5 12A2.9 2.9 0 0 0 83.3 12L85.1 12A2.9 2.9 0 0 0 88 14.9L88 16.7A2.9 2.9 0 0 0 88 22.5L88 24.3A2.9 2.9 0 0 0 88 30.1L88 31.9A2.9 2.9 0 0 0 88 37.7L88 39.5A2.9 2.9 0 0 0 88 45.3L88 47.1A2.9 2.9 0 0 0 88 52.9L88 54.7A2.9 2.9 0 0 0 88 60.5L88 62.3A2.9 2.9 0 0 0 88 68.1L88 69.9A2.9 2.9 0 0 0 88 75.7L88 77.5A2.9 2.9 0 0 0 88 83.3L88 85.1A2.9 2.9 0 0 0 85.1 88L83.3 88A2.9 2.9 0 0 0 77.5 88L75.7 88A2.9 2.9 0 0 0 69.9 88L68.1 88A2.9 2.9 0 0 0 62.3 88L60.5 88A2.9 2.9 0 0 0 54.7 88L52.9 88A2.9 2.9 0 0 0 47.1 88L45.3 88A2.9 2.9 0 0 0 39.5 88L37.7 88A2.9 2.9 0 0 0 31.9 88L30.1 88A2.9 2.9 0 0 0 24.3 88L22.5 88A2.9 2.9 0 0 0 16.7 88L14.9 88A2.9 2.9 0 0 0 12 85.1L12 83.3A2.9 2.9 0 0 0 12 77.5L12 75.7A2.9 2.9 0 0 0 12 69.9L12 68.1A2.9 2.9 0 0 0 12 62.3L12 60.5A2.9 2.9 0 0 0 12 54.7L12 52.9A2.9 2.9 0 0 0 12 47.1L12 45.3A2.9 2.9 0 0 0 12 39.5L12 37.7A2.9 2.9 0 0 0 12 31.9L12 30.1A2.9 2.9 0 0 0 12 24.3L12 22.5A2.9 2.9 0 0 0 12 16.7L12 14.9A2.9 2.9 0 0 0 14.9 12Z"/><rect x="19" y="19" width="62" height="62" rx="1.5" fill="none" stroke="#FBF3E6" stroke-width="1.4"/><path fill="#FBF3E6" d="M35.9 32.8H53.6Q54.7 32.8 55.5 32.6Q56.2 32.4 56.9 32.2Q57.5 32 58.1 32Q59.3 32 59.8 32.5Q60.4 33.1 60.7 34.4L62.4 43Q62.6 43.9 62.3 44.5Q61.9 45.1 61.1 45.3Q60.4 45.4 59.8 45.2Q59.2 44.9 58.8 44.1Q57.3 41 56.2 39.4Q55.1 37.7 54.2 37Q53.2 36.4 52 36.4H50.2V63.7Q50.2 64.3 50.6 64.7Q50.9 65.1 51.5 65.3L52.6 65.7Q53.9 66.2 53.9 67.4Q53.9 69 51.9 69H37.6Q36.6 69 36.1 68.6Q35.6 68.1 35.6 67.4Q35.6 66.2 36.8 65.7L38 65.3Q38.6 65.1 38.9 64.7Q39.2 64.3 39.2 63.7V36.4H37.5Q36.3 36.4 35.3 37Q34.3 37.7 33.2 39.4Q32.2 41 30.7 44.1Q30.3 44.9 29.7 45.2Q29.1 45.4 28.4 45.3Q27.6 45.1 27.2 44.5Q26.9 43.9 27.1 43L28.7 34.4Q29.1 33.1 29.6 32.5Q30.2 32 31.3 32Q32 32 32.6 32.2Q33.2 32.4 34 32.6Q34.8 32.8 35.9 32.8ZM62.4 47.7V67.8L60 68.8Q58.9 69.2 58.4 69.3Q58 69.4 57.6 69.4Q57.1 69.4 56.9 69.1Q56.6 68.9 56.6 68.4V50.8Q56.6 50.4 56.4 50.2Q56.3 50 56.1 49.9L55.6 49.8Q55.3 49.7 55.2 49.5Q55 49.4 55 49.1Q55 48.8 55.2 48.6Q55.4 48.4 55.9 48.2L59.1 47Q59.9 46.7 60.3 46.6Q60.7 46.5 61.1 46.5Q61.7 46.5 62 46.8Q62.4 47.1 62.4 47.7ZM61.3 59.5 60.4 58.5Q61.6 56.5 63.2 55.4Q64.8 54.2 66.8 54.2Q68.6 54.2 70 55.1Q71.4 56 72.2 57.6Q73 59.2 73 61.3Q73 63.8 72 65.6Q71 67.4 69.3 68.4Q67.6 69.4 65.5 69.4Q63.7 69.4 62.3 68.6Q61 67.8 60 66.3L61.5 65.2Q62.2 66.3 62.9 66.7Q63.5 67.2 64.3 67.2Q65.1 67.2 65.7 66.7Q66.3 66.1 66.7 65Q67 63.8 67 61.9Q67 60.2 66.7 59.1Q66.3 58.1 65.7 57.6Q65.1 57 64.4 57Q63.5 57 62.7 57.6Q62 58.2 61.3 59.5Z"/></symbol>
+  <symbol id="i-fork" viewBox="9 5.5 16 21"><path d="M11 7v7.2c0 1.3 1 2.3 2.2 2.4V25h1.6v-8.4c1.2-.1 2.2-1.1 2.2-2.4V7h-1.4v6.3h-1v-6.3h-1.2v6.3h-1v-6.3zM21.6 7c-1.9.6-3 2.9-3 5.6v4.2h1.8V25h1.8V7z" fill="currentColor"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+  <symbol id="i-heart-f" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M8 16 16 8M9 8h7v7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 12h18M12 3c2.6 2.5 3.9 5.5 3.9 9s-1.3 6.5-3.9 9c-2.6-2.5-3.9-5.5-3.9-9S9.4 5.5 12 3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 0 0-7.4 12.7L3.5 20.5l4.4-1.1A8.5 8.5 0 1 0 12 3.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M21 3 3 10.5l7 2.5 2.5 7L21 3zM10 13l5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="m4 7 8 6 8-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="18.5" cy="12" r="1.8" fill="currentColor"/></symbol>
+  <symbol id="i-xlogo" viewBox="0 0 24 24"><path d="M5 4.5h3.6l10.4 15h-3.6zM18.6 4.5 13.4 10.4M5.4 19.5l5.4-6.1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 4v11M7.5 8.5 12 4l4.5 4.5M5 13v6h14v-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2z M9 4v14M15 6v14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="4" cy="6" r="1.3" fill="currentColor"/><circle cx="4" cy="12" r="1.3" fill="currentColor"/><circle cx="4" cy="18" r="1.3" fill="currentColor"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="10" r="2.3" fill="currentColor"/></symbol>
+  <symbol id="i-beer" viewBox="0 0 24 24"><path d="M5 8h10v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2zM15 10h2.5a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M5 8a2.5 2.5 0 0 1 2.3-3.4 3 3 0 0 1 5.4 0A2.5 2.5 0 0 1 15 8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.5 12v5M11.5 12v5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4h11l-1.5 4L16 12H5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-install" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v7M9 11.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 11v6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="7.8" r="1.2" fill="currentColor"/></symbol>
+  <symbol id="i-car" viewBox="0 0 24 24"><path d="M4 16v-4l2-5h12l2 5v4M4 16h16v3h-3v-3M7 16v3H4v-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="7.5" cy="13" r="1.1" fill="currentColor"/><circle cx="16.5" cy="13" r="1.1" fill="currentColor"/></symbol>
+  <symbol id="i-share-ios" viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4M6 11H5v10h14V11h-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<div class="app" id="app" data-view="map">
+  <header class="top">
+    <button class="brand" id="btnAbout" data-i18n-aria="about.title">
+      <svg class="brand-ic"><use href="#i-logo"/></svg>
+      <span class="brand-name" id="brandName"><span class="brand-a">Tabi</span>Bite</span><span class="beta" id="betaBadge">beta</span>
+    </button>
+    <div class="top-actions">
+      <button class="btn-sug" id="btnSugerirTop" type="button"><svg aria-hidden="true"><use href="#i-plus"/></svg><span class="lbl-largo" data-i18n="suggest">Sugerir un sitio</span><span class="lbl-corto" data-i18n="suggestShort">Sugerir</span></button>
+      <div class="lang-switch" id="langSwitch" role="group" data-i18n-aria="lang.group">
+        <button type="button" data-lang="es" lang="es" aria-label="Español">ES</button>
+        <button type="button" data-lang="en" lang="en" aria-label="English">EN</button>
+      </div>
+      <button class="btn-ghost" id="btnInstall" hidden><svg><use href="#i-install"/></svg><span data-i18n="install">Instalar</span></button>
+      <a class="btn-tip" id="btnTip" target="_blank" rel="noopener" hidden><svg><use href="#i-beer"/></svg><span data-i18n="tip">Invítame a una caña</span></a>
+    </div>
+  </header>
+
+  <div class="controls">
+    <div class="search" role="search">
+      <svg class="search-ic"><use href="#i-search"/></svg>
+      <input id="q" type="search" data-i18n-ph="search.ph" data-i18n-aria="search.aria" placeholder="Restaurante, pueblo o provincia" autocomplete="off" enterkeyhint="search" aria-label="Buscar">
+      <button class="icon-btn" id="btnClear" data-i18n-aria="clear" hidden><svg><use href="#i-x"/></svg></button>
+      <span class="search-sep" aria-hidden="true"></span>
+      <button class="icon-btn" id="btnLocate" data-i18n-aria="near" data-i18n-title="near"><svg><use href="#i-locate"/></svg></button>
+      <div class="suggest" id="suggest" role="listbox" hidden></div>
+    </div>
+    <div class="chips" id="chips" role="toolbar"></div>
+  </div>
+
+  <main class="main">
+    <section class="list-pane" id="listPane">
+      <div class="demo-note" id="demoNote" hidden></div>
+      <div class="list-head">
+        <p class="count" id="count" aria-live="polite"></p>
+        <label class="sort"><span class="vh" data-i18n="sortLabel">Ordenar</span>
+          <select id="sort">
+            <option value="rel" data-i18n="sort.rel">Recomendados</option>
+            <option value="near" data-i18n="sort.near">Más cerca</option>
+            <option value="new" data-i18n="sort.new">Novedades</option>
+            <option value="az" data-i18n="sort.az">A–Z</option>
+          </select>
+        </label>
+      </div>
+      <button class="near-cta" id="nearCta" hidden><svg><use href="#i-locate"/></svg><span data-i18n="near.cta">Ver primero lo más cerca de ti</span></button>
+      <div class="list" id="list"></div>
+      <p class="list-note" id="listNote" hidden></p>
+      <div class="list-more" id="listMore"></div>
+      <footer class="list-foot">
+        <button class="link" id="btnSuggest" type="button"><svg><use href="#i-plus"/></svg><span data-i18n="suggest">Sugerir un sitio</span></button>
+        <a class="link foot-tip" id="footTip" target="_blank" rel="noopener" hidden><svg><use href="#i-beer"/></svg><span data-i18n="tip">Invítame a una caña</span></a>
+        <button class="link" id="footOpinar" type="button" hidden><svg><use href="#i-chat"/></svg><span data-i18n="opinar">Opinar sobre la beta</span></button>
+        <button class="link" id="footAbout"><svg><use href="#i-info"/></svg><span data-i18n="about.title">Sobre la guía</span></button>
+        <span id="updated"></span>
+      </footer>
+    </section>
+
+    <section class="map-pane" id="mapPane">
+      <div id="map" class="map"></div>
+      <button class="map-pill" id="btnArea" hidden></button>
+      <button class="map-pill map-pill-canarias" id="btnCanarias" data-i18n="canarias" hidden>Canarias</button>
+      <div class="map-fallback" id="mapFallback" data-i18n="mapFail" hidden></div>
+
+      <div class="sheet near" id="nearSheet" hidden>
+        <div class="near-head"><h2 data-i18n="near.title">Cerca de ti</h2><button class="icon-btn" id="nearClose" data-i18n-aria="close"><svg><use href="#i-x"/></svg></button></div>
+        <ol class="near-list" id="nearList"></ol>
+        <button class="near-all" id="nearAll"><svg><use href="#i-list"/></svg><span data-i18n="near.all">Ver todos por cercanía</span></button>
+      </div>
+
+      <div class="sheet welcome" id="welcome">
+        <div class="grab" aria-hidden="true"></div>
+        <h1 class="welcome-title" id="welcomeTitle"></h1>
+        <p class="welcome-sub" data-i18n="welcome.sub"></p>
+        <button class="btn-primary" id="btnWelcomeLocate"><svg><use href="#i-pin"/></svg><span data-i18n="welcome.locate"></span></button>
+        <p class="welcome-or" data-i18n="welcome.or"></p>
+        <div class="welcome-provs" id="welcomeProvs"></div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="tabbar">
+    <button data-tab="map" class="on"><svg><use href="#i-map"/></svg><span data-i18n="tab.map">Mapa</span></button>
+    <button data-tab="list"><svg><use href="#i-list"/></svg><span data-i18n="tab.list">Lista</span></button>
+    <button data-tab="favs"><svg><use href="#i-heart"/></svg><span data-i18n="tab.favs">Favoritos</span></button>
+  </nav>
+</div>
+
+<!-- Ficha del restaurante (hoja inferior en móvil, tarjeta flotante en escritorio) -->
+<article class="detail" id="detail" role="dialog" aria-modal="false" aria-labelledby="dName" hidden>
+  <div class="grab" aria-hidden="true"></div>
+  <img class="d-photo" id="dPhoto" alt="" hidden>
+  <div class="d-head">
+    <div>
+      <h2 id="dName"></h2>
+      <p class="d-where" id="dWhere"></p>
+      <p class="d-addr" id="dAddr" hidden></p>
+    </div>
+    <div class="d-head-btns">
+      <button class="icon-btn" id="dFav"><svg><use href="#i-heart"/></svg></button>
+      <button class="icon-btn" id="dClose" data-i18n-aria="close"><svg><use href="#i-x"/></svg></button>
+    </div>
+  </div>
+  <p class="d-tried" id="dTried" hidden></p>
+  <div class="tags" id="dTags"></div>
+  <div class="d-block d-order" id="dOrder" hidden></div>
+  <div class="d-block d-note" id="dNote" hidden></div>
+  <p class="d-by" id="dBy" hidden></p>
+  <div class="d-actions">
+    <a class="btn-primary" id="dMaps" target="_blank" rel="noopener"><span data-i18n="openMaps">Abrir en Google Maps</span><svg><use href="#i-ext"/></svg></a>
+    <div class="d-row">
+      <a class="btn-sec" id="dWeb" target="_blank" rel="noopener"><svg><use href="#i-globe"/></svg><span id="dWebLabel">Web</span></a>
+      <button class="btn-sec" id="dShare"><svg><use href="#i-share"/></svg><span data-i18n="share">Compartir</span></button>
+    </div>
+  </div>
+  <p class="d-checked" id="dChecked" hidden></p>
+  <button class="d-report" id="dReport" type="button"><svg><use href="#i-flag"/></svg><span data-i18n="report"></span></button>
+  <a class="d-tip" id="dTip" target="_blank" rel="noopener" hidden><svg><use href="#i-beer"/></svg><span data-i18n="tipDetail"></span></a>
+</article>
+
+<!-- Selector de provincias -->
+<div class="modal" id="provModal" role="dialog" aria-modal="true" aria-labelledby="provTitle" hidden>
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2 id="provTitle" data-i18n="provTitle"></h2>
+      <button class="icon-btn" data-close data-i18n-aria="close"><svg><use href="#i-x"/></svg></button>
+    </div>
+    <input class="modal-filter" id="provFilter" type="search" data-i18n-ph="provFilter" data-i18n-aria="provFilter" autocomplete="off">
+    <div class="prov-colls" id="provColls"></div>
+    <div class="prov-grid" id="provGrid"></div>
+  </div>
+</div>
+
+<!-- Sobre la guía -->
+<div class="modal" id="aboutModal" role="dialog" aria-modal="true" aria-labelledby="aboutTitle" hidden>
+  <div class="modal-card about">
+    <div class="modal-head">
+      <h2 id="aboutTitle" data-i18n="about.title"></h2>
+      <button class="icon-btn" data-close data-i18n-aria="close"><svg><use href="#i-x"/></svg></button>
+    </div>
+    <p id="aboutWhat"></p>
+    <h3 data-i18n="about.whyT"></h3>
+    <p class="about-why" data-i18n="about.why"></p>
+    <h3 data-i18n="about.howT"></h3>
+    <ul class="about-list">
+      <li data-i18n="about.how1"></li><li data-i18n="about.how2"></li><li data-i18n="about.how3"></li><li data-i18n="about.how4"></li>
+    </ul>
+    <h3 data-i18n="about.whoT"></h3>
+    <div class="about-who">
+      <img class="about-avatar" id="aboutAvatar" alt="" hidden>
+      <p><a id="aboutOwner" target="_blank" rel="noopener"></a><br><span data-i18n="about.who"></span></p>
+    </div>
+    <h3 data-i18n="about.helpT"></h3>
+    <div class="about-actions">
+      <button class="btn-sec" id="aboutOpinar" type="button" hidden><svg><use href="#i-chat"/></svg><span data-i18n="opinar">Opinar sobre la beta</span></button>
+      <button class="btn-sec" id="aboutSuggest" type="button"><svg><use href="#i-plus"/></svg><span data-i18n="suggest"></span></button>
+      <a class="btn-sec about-tip" id="aboutTip" target="_blank" rel="noopener" hidden><svg><use href="#i-beer"/></svg><span data-i18n="tip"></span></a>
+    </div>
+    <p class="about-small" id="aboutThanks" hidden></p>
+    <p class="about-small" id="aboutStats"></p>
+    <p class="about-small" id="aboutBeta" data-i18n="about.beta"></p>
+    <p class="about-small" data-i18n="about.small"></p>
+  </div>
+</div>
+
+<!-- Instalar en iPhone -->
+<div class="modal" id="avisoModal" role="dialog" aria-modal="true" aria-labelledby="avisoTitle" hidden>
+  <div class="modal-card aviso-card">
+    <div class="modal-head">
+      <h2 id="avisoTitle">Avisar de un cambio</h2>
+      <button class="icon-btn" data-close data-i18n-aria="close"><svg><use href="#i-x"/></svg></button>
+    </div>
+    <form id="avisoForm" novalidate>
+      <p class="aviso-sitio" id="avisoSitio" hidden></p>
+      <fieldset class="aviso-tipos" id="avisoValora" hidden>
+        <legend data-i18n="opinion.que">¿Qué te parece?</legend>
+        <label class="aviso-tipo"><input type="radio" name="valoracion" value="encanta"><span data-i18n="opinion.encanta">Me encanta</span></label>
+        <label class="aviso-tipo"><input type="radio" name="valoracion" value="gusta"><span data-i18n="opinion.gusta">Me gusta</span></label>
+        <label class="aviso-tipo"><input type="radio" name="valoracion" value="regular"><span data-i18n="opinion.regular">Regular</span></label>
+        <label class="aviso-tipo"><input type="radio" name="valoracion" value="noconvence"><span data-i18n="opinion.noconvence">No me convence</span></label>
+      </fieldset>
+      <fieldset class="aviso-tipos" id="avisoTipos">
+        <legend data-i18n="aviso.que">¿Qué pasa?</legend>
+        <label class="aviso-tipo"><input type="radio" name="tipo" value="cerrado"><span data-i18n="aviso.cerrado">Ha cerrado</span></label>
+        <label class="aviso-tipo"><input type="radio" name="tipo" value="abierto"><span data-i18n="aviso.abierto">Sigue abierto</span></label>
+        <label class="aviso-tipo"><input type="radio" name="tipo" value="dato"><span data-i18n="aviso.dato">Hay un dato mal</span></label>
+        <label class="aviso-tipo"><input type="radio" name="tipo" value="sugerencia"><span data-i18n="aviso.sugerencia">Sugerencia</span></label>
+      </fieldset>
+      <p class="aviso-otro" id="avisoOtro"><span data-i18n="aviso.otroSitio">¿Quieres recomendar otro sitio?</span> <button class="link" type="button" id="avisoIrNuevo" data-i18n="aviso.irNuevo">Sugerir un sitio nuevo</button></p>
+      <div class="aviso-nuevo" id="avisoNuevo" hidden>
+        <label class="campo"><span data-i18n="aviso.nombre">Nombre del sitio</span><input name="nombre" maxlength="120" autocomplete="off"></label>
+        <label class="campo"><span data-i18n="aviso.localidad">Pueblo o ciudad</span><input name="localidad" maxlength="80" autocomplete="off"></label>
+        <label class="campo"><span data-i18n="aviso.enlace">Enlace de Google Maps o web (opcional)</span><input name="enlace" type="url" maxlength="300" inputmode="url" autocomplete="off"></label>
+      </div>
+      <label class="campo"><span id="avisoMsgLabel">Cuéntame</span><textarea name="mensaje" id="avisoMsg" rows="4" maxlength="1500"></textarea></label>
+      <label class="campo"><span data-i18n="aviso.contacto">Tu email o @ (opcional)</span><input name="contacto" maxlength="120" autocomplete="email"></label>
+      <p class="aviso-nota" data-i18n="aviso.privacidad">Solo lo usaré para responderte sobre este aviso.</p>
+      <label class="trampa" aria-hidden="true">No rellenar<input name="web2" tabindex="-1" autocomplete="off"></label>
+      <p class="aviso-error" id="avisoError" role="alert" hidden></p>
+      <button class="btn-primary" type="submit" id="avisoEnviar"><span data-i18n="aviso.enviar">Enviar</span></button>
+    </form>
+    <div class="aviso-ok" id="avisoOk" hidden>
+      <span class="aviso-ok-ic"><svg aria-hidden="true"><use href="#i-check"/></svg></span>
+      <p id="avisoOkTxt"></p>
+      <button class="btn-sec" type="button" data-close><span data-i18n="close">Cerrar</span></button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="shareModal" role="dialog" aria-modal="true" aria-labelledby="shareTitle" hidden>
+  <div class="modal-card share-card">
+    <div class="modal-head">
+      <h2 id="shareTitle" data-i18n="share">Compartir</h2>
+      <button class="icon-btn" data-close data-i18n-aria="close"><svg><use href="#i-x"/></svg></button>
+    </div>
+    <p class="share-what" id="shareWhat"></p>
+    <div class="share-grid">
+      <a class="share-opt" id="shWa" target="_blank" rel="noopener"><span class="share-ic wa"><svg aria-hidden="true"><use href="#i-chat"/></svg></span>WhatsApp</a>
+      <a class="share-opt" id="shTg" target="_blank" rel="noopener"><span class="share-ic tg"><svg aria-hidden="true"><use href="#i-send"/></svg></span>Telegram</a>
+      <a class="share-opt" id="shX" target="_blank" rel="noopener"><span class="share-ic x"><svg aria-hidden="true"><use href="#i-xlogo"/></svg></span>X</a>
+      <a class="share-opt" id="shMail" target="_blank" rel="noopener"><span class="share-ic mail"><svg aria-hidden="true"><use href="#i-mail"/></svg></span>Email</a>
+      <button class="share-opt" id="shCopy" type="button"><span class="share-ic"><svg aria-hidden="true"><use href="#i-link"/></svg></span><span data-i18n="share.copy">Copiar enlace</span></button>
+      <button class="share-opt" id="shMore" type="button" hidden><span class="share-ic more"><svg aria-hidden="true"><use href="#i-more"/></svg></span><span data-i18n="share.more">Más opciones</span></button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="iosModal" role="dialog" aria-modal="true" aria-labelledby="iosTitle" hidden>
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2 id="iosTitle" data-i18n="ios.title"></h2>
+      <button class="icon-btn" data-close data-i18n-aria="close"><svg><use href="#i-x"/></svg></button>
+    </div>
+    <ol class="ios-steps">
+      <li><span data-i18n="ios.1"></span> <svg class="inline-ic"><use href="#i-share-ios"/></svg></li>
+      <li data-i18n="ios.2"></li>
+      <li data-i18n="ios.3"></li>
+    </ol>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="beta-card" id="betaCard" role="region" aria-labelledby="betaCardTxt" hidden>
+  <p id="betaCardTxt" data-i18n="opinion.card">Estás probando la beta de TabiBite. Cuando quieras, cuéntame qué mejorarías.</p>
+  <button class="btn-sug" id="betaCardOpinar" type="button"><svg aria-hidden="true"><use href="#i-chat"/></svg><span data-i18n="opinar.corto">Opinar</span></button>
+  <button class="icon-btn" id="betaCardX" type="button" data-i18n-aria="close"><svg><use href="#i-x"/></svg></button>
+</div>
+
+<script src="vendor/maplibre-gl.js"></script>
+<script src="js/config.js"></script>
+<script src="js/provinces.js"></script>
+<script src="js/core.js"></script>
+<script src="js/datos.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/store.js"></script>
+<script src="vendor/pmtiles.js"></script>
+<script src="js/map.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

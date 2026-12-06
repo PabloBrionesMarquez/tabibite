@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# TabiBite · trae las mejoras de GitHub (cada 10 minutos). Antes de aplicarlas comprueba que el código nuevo es válido.
+set -euo pipefail
+cd /opt/tabibite
+git fetch -q origin main
+ANTES=$(git rev-parse HEAD)
+DESPUES=$(git rev-parse origin/main)
+[ "$ANTES" = "$DESPUES" ] && exit 0
+
+# 1) El código nuevo del servidor tiene que estar bien escrito; si no, no se aplica nada
+PRUEBA=$(mktemp -d)
+trap 'rm -rf "$PRUEBA"' EXIT
+for f in $(git ls-tree -r --name-only origin/main servidor | grep '\.mjs$'); do
+  git show "origin/main:$f" > "$PRUEBA/$(basename "$f")"
+done
+for f in "$PRUEBA"/*.mjs; do
+  if ! node --check "$f" 2>/dev/null; then echo "Actualización $DESPUES rechazada: $(basename "$f") no es válido"; exit 1; fi
+done
+
+# 2) Aplicar y reiniciar solo lo que haya cambiado
+CAMBIOS=$(git diff --name-only "$ANTES" "$DESPUES")
+git reset -q --hard origin/main
+echo "Actualizado de ${ANTES:0:7} a ${DESPUES:0:7}"
+if echo "$CAMBIOS" | grep -q '^config/tabibite.service'; then
+  install -m 644 config/tabibite.service /etc/systemd/system/tabibite.service
+  systemctl daemon-reload
+fi
+if echo "$CAMBIOS" | grep -qE '^(servidor/|config/tabibite.service)'; then
+  systemctl restart tabibite
+  echo "Portero reiniciado"
+fi
+if echo "$CAMBIOS" | grep -q '^config/Caddyfile.plantilla'; then
+  . /etc/tabibite/sitio.conf
+  sed -e "s|__DOMINIO__|$DOMINIO|g" -e "s|__CORREO__|$CORREO|g" config/Caddyfile.plantilla > /etc/caddy/Caddyfile.nuevo
+  if caddy validate --config /etc/caddy/Caddyfile.nuevo --adapter caddyfile >/dev/null 2>&1; then
+    mv /etc/caddy/Caddyfile.nuevo /etc/caddy/Caddyfile && systemctl reload caddy && echo "Caddy recargado"
+  else
+    rm -f /etc/caddy/Caddyfile.nuevo; echo "Caddyfile nuevo no válido: se mantiene el anterior"
+  fi
+fi

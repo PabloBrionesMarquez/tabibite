@@ -1,0 +1,244 @@
+/* TabiBite — mapa (MapLibre GL). Mapa propio (PMTiles en este servidor) con respaldo de provincias.
+   Los marcadores son HTML: no dependen de fuentes ni sprites del servidor de mapas. */
+(function () {
+  'use strict';
+  var TB = window.TB;
+  var SPAIN = [-9.6, 35.9, 4.4, 43.9];
+  var CANARIAS = [-18.2, 27.6, -13.4, 29.5];
+  var map = null, opts = {}, markers = {}, onScreen = {}, selectedId = null, userMarker = null, mode = 'none';
+  var bubbleMk = [], pendingBubbles = null;
+
+  function timeoutFetch(url, ms) {
+    var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var t = setTimeout(function () { if (ctl) ctl.abort(); }, ms);
+    return fetch(url, ctl ? { signal: ctl.signal } : {}).then(function (r) {
+      clearTimeout(t);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }, function (e) { clearTimeout(t); throw e; });
+  }
+
+  function liteStyle(base) {
+    var style = {
+      version: 8,
+      sources: {},
+      layers: [{ id: 'sea', type: 'background', paint: { 'background-color': '#dfe8ef' } }]
+    };
+    if (base) {
+      style.sources.land = { type: 'geojson', data: base.land };
+      style.sources.prov = { type: 'geojson', data: base.provinces };
+      style.layers.push(
+        { id: 'land', type: 'fill', source: 'land', paint: { 'fill-color': '#eef1f3' } },
+        { id: 'land-line', type: 'line', source: 'land', paint: { 'line-color': '#cdd5dc', 'line-width': 0.8 } },
+        { id: 'prov', type: 'fill', source: 'prov', paint: { 'fill-color': '#fbfbfa' } },
+        { id: 'prov-line', type: 'line', source: 'prov', paint: { 'line-color': '#c9d2db', 'line-width': ['interpolate', ['linear'], ['zoom'], 4, 0.6, 9, 1.6] } }
+      );
+    }
+    return style;
+  }
+
+  // Mapa propio: el archivo PMTiles tiene que existir y empezar por «PMTiles» (si no, mapa de provincias)
+  var protocolo = false;
+  function tilesOk(url) {
+    var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var t = setTimeout(function () { if (ctl) ctl.abort(); }, 6000);
+    return fetch(url, { headers: { Range: 'bytes=0-6' }, signal: ctl ? ctl.signal : undefined }).then(function (r) {
+      clearTimeout(t);
+      if (r.status !== 206 && r.status !== 200) throw new Error('mapa ' + r.status);
+      return r.arrayBuffer();
+    }).then(function (buf) {
+      if (String.fromCharCode.apply(null, new Uint8Array(buf).slice(0, 7)) !== 'PMTiles') throw new Error('mapa no válido');
+    });
+  }
+  function loadStyle() {
+    var C = TB.CONFIG;
+    var origen = location.origin;
+    var listo = C.mapTilesUrl
+      ? tilesOk(C.mapTilesUrl).then(function () {
+          if (!window.pmtiles) throw new Error('sin pmtiles');
+          if (!protocolo) { maplibregl.addProtocol('pmtiles', new pmtiles.Protocol().tile); protocolo = true; }
+        })
+      : Promise.resolve();
+    return listo.then(function () { return timeoutFetch(C.mapStyleUrl, 6000); }).then(function (s) {
+      if (!s || !s.layers) throw new Error('estilo vacío');
+      s = JSON.parse(JSON.stringify(s).split('__ORIGEN__').join(origen));
+      mode = 'tiles';
+      return s;
+    }).catch(function () {
+      return timeoutFetch(C.basemapLiteUrl, 8000).then(function (b) { mode = 'lite'; return liteStyle(b); })
+        .catch(function () { mode = 'blank'; return liteStyle(null); });
+    });
+  }
+
+  function forkSvg() { return '<svg aria-hidden="true"><use href="#i-fork"/></svg>'; }
+
+  function makeMarker(p, coords) {
+    var el = document.createElement('div');
+    var m;
+    if (p.cluster) {
+      var n = p.point_count, size = n < 10 ? 36 : n < 50 ? 42 : n < 200 ? 50 : 58;
+      el.className = 'mk mk-cl';
+      el.style.width = el.style.height = size + 'px';
+      el.textContent = p.point_count_abbreviated;
+      el.setAttribute('role', 'button');
+      el.setAttribute('aria-label', n + ' sitios. Acercar');
+      el.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var src = map.getSource('r');
+        var go = function (z) { map.easeTo({ center: coords, zoom: Math.min((z || map.getZoom() + 2) + 0.3, 16), duration: 500 }); };
+        try {
+          var pr = src.getClusterExpansionZoom(p.cluster_id, function (err, z) { if (!err) go(z); });
+          if (pr && pr.then) pr.then(go, function () { go(); });
+        } catch (er) { go(); }
+      });
+      m = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat(coords);
+    } else {
+      el.className = 'mk mk-pt' + (opts.isFav && opts.isFav(p.id) ? ' fav' : '') + (p.id === selectedId ? ' sel' : '');
+      el.innerHTML = '<i>' + forkSvg() + '</i>';
+      el.dataset.id = p.id;
+      el.title = p.name;
+      el.setAttribute('role', 'button');
+      el.setAttribute('aria-label', p.name);
+      el.addEventListener('click', function (e) { e.stopPropagation(); if (opts.onSelect) opts.onSelect(p.id); });
+      m = new maplibregl.Marker({ element: el, anchor: 'center', offset: [0, -20] }).setLngLat(coords);
+    }
+    return m;
+  }
+
+  function updateMarkers() {
+    if (!map || !map.getSource('r') || !map.isSourceLoaded('r')) return;
+    var feats = map.querySourceFeatures('r');
+    var next = {};
+    for (var i = 0; i < feats.length; i++) {
+      var f = feats[i], p = f.properties;
+      var key = p.cluster ? 'c' + p.cluster_id : 'p' + p.id;
+      if (next[key]) continue;
+      var m = markers[key];
+      if (!m) { m = markers[key] = makeMarker(p, f.geometry.coordinates); }
+      next[key] = m;
+      if (!onScreen[key]) m.addTo(map);
+    }
+    for (var k in onScreen) if (!next[k]) onScreen[k].remove();
+    onScreen = next;
+  }
+  function clearMarkers() {
+    for (var k in onScreen) onScreen[k].remove();
+    markers = {}; onScreen = {};
+  }
+
+  function toGeoJSON(records) {
+    return {
+      type: 'FeatureCollection',
+      features: records.filter(function (r) { return r.lat != null; }).map(function (r) {
+        return { type: 'Feature', properties: { id: r.id, name: r.nombre }, geometry: { type: 'Point', coordinates: [r.lng, r.lat] } };
+      })
+    };
+  }
+
+  var pendingData = null;
+  function setData(records) {
+    var gj = toGeoJSON(records);
+    clearBubbles(); pendingBubbles = null;
+    if (!map || !map.getSource('r')) { pendingData = gj; return; }
+    clearMarkers();
+    map.getSource('r').setData(gj);
+  }
+
+  // Vista de España: una burbuja por provincia con su número de sitios (sin cargar la lista)
+  function clearBubbles() { bubbleMk.forEach(function (m) { m.remove(); }); bubbleMk = []; }
+  function abbr(n) { return n >= 1000 ? (Math.round(n / 100) / 10).toString().replace('.', ',') + 'k' : String(n); }
+  function setBubbles(items) {
+    if (!map || !map.getSource('r')) { pendingBubbles = items; pendingData = null; return; }
+    clearMarkers(); clearBubbles();
+    map.getSource('r').setData({ type: 'FeatureCollection', features: [] });
+    items.forEach(function (it) {
+      var el = document.createElement('div'), n = it.n, size = n < 10 ? 36 : n < 50 ? 42 : n < 200 ? 50 : 58;
+      el.className = 'mk mk-cl mk-prov';
+      el.style.width = el.style.height = size + 'px';
+      el.textContent = abbr(n);
+      el.title = it.name;
+      el.setAttribute('role', 'button');
+      el.setAttribute('aria-label', it.label || it.name);
+      el.addEventListener('click', function (e) { e.stopPropagation(); if (opts.onBubble) opts.onBubble(it.code); });
+      bubbleMk.push(new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([it.lng, it.lat]).addTo(map));
+    });
+  }
+
+  function pad() { return opts.getPadding ? opts.getPadding() : { top: 40, bottom: 40, left: 40, right: 40 }; }
+
+  function fitBbox(b, o) {
+    if (!map) return;
+    o = o || {};
+    map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
+    map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: o.padding || pad(), maxZoom: Math.min(o.maxZoom || 13, mode === 'tiles' ? 18 : 12.5), duration: o.instant ? 0 : 700 });
+  }
+
+  function flyTo(lng, lat, zoom, padding) {
+    if (!map) return;
+    map.easeTo({ center: [lng, lat], zoom: mode === 'tiles' ? zoom : Math.min(zoom, 12.5), padding: padding || pad(), duration: 650 });
+  }
+
+  function select(id) {
+    selectedId = id;
+    document.querySelectorAll('.mk-pt.sel').forEach(function (el) { el.classList.remove('sel'); });
+    if (id) document.querySelectorAll('.mk-pt[data-id="' + CSS.escape(id) + '"]').forEach(function (el) { el.classList.add('sel'); });
+  }
+  function refreshFavs() {
+    document.querySelectorAll('.mk-pt').forEach(function (el) { el.classList.toggle('fav', !!(opts.isFav && opts.isFav(el.dataset.id))); });
+  }
+
+  function showUser(lat, lng) {
+    if (!map) return;
+    if (!userMarker) {
+      var el = document.createElement('div'); el.className = 'mk-me'; el.setAttribute('aria-label', 'Tu ubicación');
+      userMarker = new maplibregl.Marker({ element: el });
+    }
+    userMarker.setLngLat([lng, lat]).addTo(map);
+  }
+
+  function init(o) {
+    opts = o || {};
+    if (!window.maplibregl) return Promise.reject(new Error('MapLibre no cargó'));
+    return loadStyle().then(function (style) {
+      map = new maplibregl.Map({
+        container: opts.container,
+        style: style,
+        bounds: [[SPAIN[0], SPAIN[1]], [SPAIN[2], SPAIN[3]]],
+        fitBoundsOptions: { padding: pad() },
+        minZoom: 3,
+        maxZoom: 18,
+        dragRotate: false,
+        pitchWithRotate: false,
+        touchPitch: false,
+        attributionControl: { compact: true, customAttribution: mode === 'tiles' ? '' : 'Límites: IGN · Natural Earth' }
+      });
+      map.touchZoomRotate.disableRotation();
+      if (opts.desktop) map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+      return new Promise(function (resolve) {
+        map.on('load', function () {
+          map.addSource('r', { type: 'geojson', data: pendingData || { type: 'FeatureCollection', features: [] }, cluster: true, clusterRadius: 46, clusterMaxZoom: 12 });
+          map.addLayer({ id: 'r-hit', type: 'circle', source: 'r', paint: { 'circle-radius': 1, 'circle-opacity': 0, 'circle-stroke-opacity': 0 } });
+          pendingData = null;
+          if (pendingBubbles) { setBubbles(pendingBubbles); pendingBubbles = null; }
+          map.on('render', updateMarkers);
+          map.on('click', function () { if (opts.onMapClick) opts.onMapClick(); });
+          ['dragstart', 'zoomstart'].forEach(function (ev) {
+            map.on(ev, function (e) { if (e.originalEvent && opts.onUserMove) opts.onUserMove(); });
+          });
+          map.on('moveend', function (e) { if (opts.onMoveEnd) opts.onMoveEnd(!!e.originalEvent); });
+          resolve(mode);
+        });
+        map.on('error', function (e) { if (window.console) console.warn('[mapa]', e && e.error ? e.error.message : e); });
+      });
+    });
+  }
+
+  TB.Map = {
+    init: init, setData: setData, setBubbles: setBubbles, select: select, fitBbox: fitBbox, flyTo: flyTo, showUser: showUser, refreshFavs: refreshFavs,
+    resize: function () { if (map) map.resize(); },
+    getBounds: function () { if (!map) return null; var b = map.getBounds(); return [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]; },
+    getZoom: function () { return map ? map.getZoom() : 0; },
+    mode: function () { return mode; },
+    SPAIN: SPAIN, CANARIAS: CANARIAS
+  };
+})();

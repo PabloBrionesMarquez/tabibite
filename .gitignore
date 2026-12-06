@@ -1,0 +1,6 @@
+node_modules/
+*.log
+*.tmp
+# Nunca la lista: vive en la hoja de Google
+*.csv
+web/data/restaurantes*

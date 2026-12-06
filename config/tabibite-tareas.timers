@@ -1,0 +1,5 @@
+# Este archivo lo lee el instalador y crea a partir de él las tareas automáticas (systemd).
+# Formato: nombre | cada cuánto (OnCalendar) | orden
+actualizar | *:0/10 | /opt/tabibite/scripts/actualizar.sh
+vigilar    | *:0/15 | /opt/tabibite/scripts/vigilar.sh
+mapa       | *-*-01 04:30 | /opt/tabibite/scripts/mapa.sh --si-falta
