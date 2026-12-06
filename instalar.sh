@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# TabiBite · instalación en un servidor Ubuntu nuevo (OVH VPS u otro).
+# TabiBite · instalación en un servidor Ubuntu nuevo (Clouding, OVH u otro proveedor).
 #   sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/tabibite-app/tabibite/main/instalar.sh)"
 # Se puede repetir sin miedo: si algo falló, al volver a ejecutarlo sigue y deja todo igual que la primera vez.
 set -uo pipefail
@@ -66,12 +66,16 @@ umask 022
 ok "Respuestas guardadas (si vuelves a ejecutar el instalador, no te las vuelve a pedir)"
 MI_IP=$(ip -4 -j addr 2>/dev/null | python3 -c "import json,sys,ipaddress; print(next((a['local'] for i in json.load(sys.stdin) for a in i.get('addr_info',[]) if a.get('scope')=='global' and ipaddress.ip_address(a['local']).is_global),''))" 2>/dev/null)
 [ -n "$MI_IP" ] || MI_IP=$(curl -4 -fsS --max-time 10 https://api.ipify.org 2>/dev/null || true)
+if [ -n "$MI_IP" ]; then  # la vigilancia de bloqueos la necesita si el proveedor usa NAT
+  sed -i '/^IP_PUBLICA=/d' /etc/tabibite/tabibite.env; echo "IP_PUBLICA=\"$MI_IP\"" >> /etc/tabibite/tabibite.env
+  chown root:tabibite /etc/tabibite/tabibite.env; chmod 640 /etc/tabibite/tabibite.env
+fi
 DNS_IP=$(getent ahostsv4 "$DOMINIO" | awk '{print $1; exit}')
 if [ "$PRUEBA" = 1 ]; then ojo "Modo prueba: no se comprueba el DNS"
 elif [ -n "$MI_IP" ] && [ "$DNS_IP" = "$MI_IP" ]; then ok "$DOMINIO apunta a este servidor ($MI_IP)"
 else
   mal "$DOMINIO todavía no apunta a este servidor (apunta a: ${DNS_IP:-nada}; este servidor es: ${MI_IP:-?})."
-  echo "   Sin eso no se puede poner el candado HTTPS. Revisa la Zona DNS en OVH (registro A = $MI_IP),"
+  echo "   Sin eso no se puede poner el candado HTTPS. Revisa la Zona DNS donde compraste el dominio (registro A = $MI_IP),"
   echo "   espera una hora y vuelve a pegar la misma línea: el instalador seguirá donde lo dejó."
   exit 1
 fi

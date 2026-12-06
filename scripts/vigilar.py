@@ -25,6 +25,33 @@ def mis_ips():
     return ips
 
 
+def ip_publica():
+    """Algunos proveedores ponen al servidor una IP privada y la pública delante (NAT).
+    El instalador guarda la pública en IP_PUBLICA; si no está, se pregunta fuera."""
+    texto = os.environ.get('IP_PUBLICA', '').strip()
+    if not texto:
+        try:
+            req = urllib.request.Request('https://api.ipify.org', headers={'User-Agent': 'TabiBite-vigilancia/1.0'})
+            with urllib.request.urlopen(req, timeout=10) as r:
+                texto = r.read().decode().strip()
+        except Exception:
+            return None
+    try:
+        ip = ipaddress.ip_address(texto)
+        return ip if ip.is_global else None
+    except ValueError:
+        return None
+
+
+def todas_mis_ips():
+    ips = mis_ips()
+    if not any(ip.version == 4 for ip in ips):
+        extra = ip_publica()
+        if extra and extra not in ips:
+            ips.append(extra)
+    return ips
+
+
 def lista_bloqueos(texto):
     redes = []
     for linea in texto.splitlines():
@@ -58,7 +85,7 @@ def avisar(texto):
 
 def main():
     ahora = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')
-    ips = mis_ips()
+    ips = todas_mis_ips()
     estado = {'comprobado': ahora, 'ips': [str(i) for i in ips], 'fuente': LISTA_URL}
     try:
         req = urllib.request.Request(LISTA_URL, headers={'User-Agent': 'TabiBite-vigilancia/1.0'})
