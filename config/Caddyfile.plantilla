@@ -18,6 +18,9 @@ __DOMINIO__ {
 		Referrer-Policy "strict-origin-when-cross-origin"
 		Permissions-Policy "geolocation=(self), camera=(), microphone=()"
 		X-Frame-Options "SAMEORIGIN"
+		# Solo se ejecuta código de esta misma web: si algún día se colara un texto malicioso en la lista, no podría hacer nada
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; child-src blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+		Cross-Origin-Opener-Policy "same-origin"
 		-Server
 	}
 

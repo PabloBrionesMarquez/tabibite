@@ -95,6 +95,7 @@ timedatectl set-timezone Europe/Madrid 2>/dev/null || true
 # ── 2. Código ──
 paso "2/8 · Código de TabiBite"
 if [ -d /opt/tabibite/.git ]; then
+  git -C /opt/tabibite remote set-url origin "$REPO"   # por si el repositorio cambia de sitio
   git -C /opt/tabibite fetch -q origin main && git -C /opt/tabibite reset -q --hard origin/main || parar "No se pudo actualizar el código desde GitHub"
 else
   rm -rf /opt/tabibite; git clone -q "$REPO" /opt/tabibite || parar "No se pudo descargar el código de $REPO"
@@ -203,6 +204,7 @@ comprueba "El portero entrega la lista por partes" "$CURL -fsS --max-time 15 -H 
 comprueba "Desde otra web no se puede leer la lista" "[ \"\$($CURL -s -o /dev/null -w '%{http_code}' -H 'Origin: https://copion.com' https://$DOMINIO/v1/resumen)\" = 403 ]"
 comprueba "La copia de la lista está guardada" "$CURL -fsS --max-time 15 https://$DOMINIO/estado | python3 -c 'import json,sys; assert json.load(sys.stdin)[\"copia\"]'"
 comprueba "El mapa se sirve desde este servidor" "[ \"\$($CURL -fsS -r 0-6 https://$DOMINIO/mapa/zona.pmtiles)\" = PMTiles ]"
+[ "$PRUEBA" = 1 ] || comprueba "Fail2ban vigila los intentos de entrar por SSH" "fail2ban-client status sshd"
 runuser -u tabibite -- python3 /opt/tabibite/scripts/vigilar.py >/dev/null 2>&1 || python3 /opt/tabibite/scripts/vigilar.py >/dev/null 2>&1
 LISTADA=$(python3 -c 'import json; print(json.load(open("/var/lib/tabibite/bloqueo.json")).get("listada"))' 2>/dev/null)
 case "$LISTADA" in
