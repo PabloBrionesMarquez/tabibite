@@ -2,7 +2,13 @@
 # TabiBite · trae las mejoras de GitHub (cada 10 minutos). Antes de aplicarlas comprueba que el código nuevo es válido.
 set -euo pipefail
 cd /opt/tabibite
-git fetch -q origin main
+# Ninguna actualización puede quedarse colgada: si una se queda esperando a GitHub, las siguientes no llegan
+LIMITE=/etc/systemd/system/tabibite-actualizar.service.d/limite.conf
+if [ ! -f "$LIMITE" ]; then
+  mkdir -p "$(dirname "$LIMITE")" && printf '[Service]\nTimeoutStartSec=10min\n' > "$LIMITE"
+  systemctl daemon-reload 2>/dev/null || true
+fi
+timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 fetch -q origin main
 ANTES=$(git rev-parse HEAD)
 DESPUES=$(git rev-parse origin/main)
 [ "$ANTES" = "$DESPUES" ] && exit 0

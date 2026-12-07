@@ -159,6 +159,7 @@ tarea() {  # nombre, cuándo, orden
 Description=TabiBite · $1
 [Service]
 Type=oneshot
+TimeoutStartSec=${4:-30min}
 EnvironmentFile=/etc/tabibite/tabibite.env
 ExecStart=$3
 EOF
@@ -173,9 +174,9 @@ Persistent=true
 WantedBy=timers.target
 EOF
 }
-tarea actualizar '*:0/10' /opt/tabibite/scripts/actualizar.sh
-tarea vigilar    '*:0/15' '/usr/bin/python3 /opt/tabibite/scripts/vigilar.py'
-tarea mapa       '*-*-* 04:30' '/opt/tabibite/scripts/mapa.sh --si-falta'
+tarea actualizar '*:0/10' /opt/tabibite/scripts/actualizar.sh 10min
+tarea vigilar    '*:0/15' '/usr/bin/python3 /opt/tabibite/scripts/vigilar.py' 5min
+tarea mapa       '*-*-* 04:30' '/opt/tabibite/scripts/mapa.sh --si-falta' 6h
 if [ "$PRUEBA" = 1 ]; then
   pkill -f 'servidor/servidor.mjs' 2>/dev/null; sleep 1
   ( set -a; . /etc/tabibite/tabibite.env; set +a
