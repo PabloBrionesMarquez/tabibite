@@ -28,7 +28,11 @@ pregunta() {  # variable, texto, expresión regular, arreglo opcional
   local var=$1 texto=$2 patron=$3 val="${!1:-}"
   while ! [[ "$val" =~ $patron ]]; do
     [ -n "$val" ] && mal "«$val» no parece correcto. Prueba otra vez."
-    read -r -p "$texto: " val </dev/tty || parar "No he podido leer la respuesta"
+    if [ "$var" = HOJA_CLAVE ]; then   # la clave no se ve en pantalla (por si mandas una captura)
+      read -r -s -p "$texto (no se verá al pegarla): " val </dev/tty || parar "No he podido leer la respuesta"; echo " ✔"
+    else
+      read -r -p "$texto: " val </dev/tty || parar "No he podido leer la respuesta"
+    fi
     val=$(echo "$val" | tr -d '[:space:]')
     if [ "$var" = DOMINIO ]; then val=$(echo "$val" | tr 'A-Z' 'a-z' | sed -e 's#^https\?://##' -e 's#/.*$##' -e 's#^www\.##'); fi
   done
