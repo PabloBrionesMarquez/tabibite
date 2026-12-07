@@ -27,6 +27,37 @@
   function isDesktop() { return desktopMQ.matches; }
   function provByCode(code) { return TB.PROVINCES.filter(function (p) { return p.code === code; })[0]; }
   function provBySlug(sl) { return TB.PROVINCES.filter(function (p) { return TB.slug(p.name) === sl; })[0]; }
+  var FLAG = { portugal: 'f-pt', italia: 'f-it' };
+  // Carrusel de filtros: difuminado y flechas solo hacia donde hay más
+  function chipsEdges() {
+    var c = $('#chips'), w = $('#chipsWrap'); if (!c || !w) return;
+    var max = c.scrollWidth - c.clientWidth;
+    w.classList.toggle('can-l', c.scrollLeft > 4);
+    w.classList.toggle('can-r', c.scrollLeft < max - 4);
+  }
+  function setupChipsScroll() {
+    var c = $('#chips'), drag = null, moved = false;
+    c.addEventListener('scroll', chipsEdges, { passive: true });
+    window.addEventListener('resize', chipsEdges);
+    $('#chipsPrev').addEventListener('click', function () { c.scrollBy({ left: -c.clientWidth * 0.7, behavior: 'smooth' }); });
+    $('#chipsNext').addEventListener('click', function () { c.scrollBy({ left: c.clientWidth * 0.7, behavior: 'smooth' }); });
+    // Con ratón: arrastrar para desplazar (en el móvil ya se desliza con el dedo)
+    c.addEventListener('pointerdown', function (e) {
+      if (e.pointerType !== 'mouse' || e.button !== 0 || c.scrollWidth <= c.clientWidth) return;
+      drag = { x: e.clientX, sl: c.scrollLeft, id: e.pointerId }; moved = false;
+    });
+    c.addEventListener('pointermove', function (e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      var dx = e.clientX - drag.x;
+      if (!moved && Math.abs(dx) > 5) { moved = true; c.classList.add('dragging'); try { c.setPointerCapture(drag.id); } catch (er) {} }
+      if (moved) c.scrollLeft = drag.sl - dx;
+    });
+    function fin() { if (!drag) return; drag = null; c.classList.remove('dragging'); setTimeout(function () { moved = false; }, 0); }
+    c.addEventListener('pointerup', fin); c.addEventListener('pointercancel', fin);
+    // Si se ha arrastrado, soltar no cuenta como pulsar un filtro
+    c.addEventListener('click', function (e) { if (moved) { e.stopPropagation(); e.preventDefault(); } }, true);
+    chipsEdges();
+  }
   function collLabel(k, short) { return t('coll.' + k + (short && k === 'carretera' ? '.short' : '')); }
   function fill(tpl, r) {
     return tpl.replace(/\{(nombre|provincia|id|localidad)\}/g, function (_, k) { return encodeURIComponent(r ? (r[k] || '') : ''); });
@@ -175,7 +206,7 @@
   function richness(r) { return (r.pendiente ? 0 : 16) + (r.probado ? 8 : 0) + (TB.isNew(r, C.newDays) ? 4 : 0) + (r.quePedir ? 2 : 0) + (r.tipoCocina || r.categorias.length ? 1 : 0); }
 
   /* ---------- Chips ---------- */
-  var topCats = [], hasPrices = [], hasNew = false, hasRoad = false, hasTried = false;
+  var topCats = [], hasPrices = [], hasNew = false, hasRoad = false, hasColls = [], hasTried = false;
   // Las 10 cocinas más frecuentes donde estás mirando (provincia o lista), más las que tengas marcadas.
   var scopeCache = {};
   function scopeCats() {
@@ -196,6 +227,7 @@
     hasPrices = [1, 2, 3, 4].filter(function (n) { return s.precios[n]; });
     hasNew = !!s.nuevos;
     hasRoad = !!(s.colls && s.colls.carretera);
+    hasColls = ['portugal', 'italia'].filter(function (k) { return s.colls && s.colls[k]; });
     hasTried = !!s.probados;
   }
   function chip(label, attrs, on, cls, icon, title) {
@@ -207,9 +239,10 @@
     var anyFilter = S.q || S.prov || S.coll || S.cats.length || S.prices.length || S.onlyNew || S.onlyTried || S.bbox || (S.onlyFavs && isDesktop());
     h.push(chip(t('chip.all'), 'data-chip="all"', !anyFilter));
     if (S.prov) h.push(chip(provByCode(S.prov).name, 'data-chip="prov"', true, 'prov', 'i-x'));
-    else if (S.coll && S.coll !== 'carretera') h.push(chip(collLabel(S.coll), 'data-chip="prov"', true, 'prov', 'i-x'));
+    else if (S.coll && S.coll !== 'carretera' && hasColls.indexOf(S.coll) < 0) h.push(chip(collLabel(S.coll), 'data-chip="prov"', true, 'prov', 'i-x'));
     else h.push(chip(t('chip.prov'), 'data-chip="prov"', false, 'prov', 'i-down'));
     if (hasRoad) h.push(chip(t('chip.road'), 'data-chip="road"', S.coll === 'carretera', '', 'i-car'));
+    hasColls.forEach(function (k) { h.push(chip(collLabel(k), 'data-chip="coll" data-v="' + k + '"', S.coll === k, 'flag', FLAG[k])); });
     if (isDesktop()) h.push(chip(t('chip.favs'), 'data-chip="favs"', S.onlyFavs, '', S.onlyFavs ? 'i-heart-f' : 'i-heart'));
     if (hasTried) h.push(chip(t('chip.tried'), 'data-chip="tried"', S.onlyTried, '', 'i-check', t('chip.triedTitle')));
     if (hasNew) h.push(chip(t('chip.new'), 'data-chip="new"', S.onlyNew));
@@ -227,12 +260,14 @@
       });
     }
     $('#chips').innerHTML = h.join('');
+    chipsEdges();
   }
   function onChip(e) {
     var b = e.target.closest('[data-chip]'); if (!b) return;
     var k = b.dataset.chip, v = b.dataset.v;
     if (k === 'all') { resetFilters(); fitAll(); }
-    else if (k === 'prov') { if (S.prov || (S.coll && S.coll !== 'carretera')) { S.prov = ''; S.coll = ''; setHash(''); fitAll(); } else return openProvModal(); }
+    else if (k === 'prov') { if (S.prov || (S.coll && S.coll !== 'carretera' && hasColls.indexOf(S.coll) < 0)) { S.prov = ''; S.coll = ''; setHash(''); fitAll(); } else return openProvModal(); }
+    else if (k === 'coll') { if (S.coll === v) { S.coll = ''; setHash(''); fitAll(); } else return selectColl(v); }
     else if (k === 'road') { if (S.coll === 'carretera') { S.coll = ''; setHash(''); fitAll(); } else return selectColl('carretera'); }
     else if (k === 'favs') S.onlyFavs = !S.onlyFavs;
     else if (k === 'tried') S.onlyTried = !S.onlyTried;
@@ -555,7 +590,7 @@
     var shown = ['carretera', 'portugal', 'italia'].filter(function (k) { return c.coll[k]; });
     $('#provColls').hidden = !shown.length;
     $('#provColls').innerHTML = shown.map(function (k) {
-      return '<button class="coll-btn" data-coll="' + k + '">' + esc(collLabel(k, true)) + '<small>' + esc(nSites(c.coll[k] || 0)) + '</small></button>';
+      return '<button class="coll-btn" data-coll="' + k + '"><span class="coll-name"><svg><use href="#' + (FLAG[k] || 'i-car') + '"/></svg>' + esc(collLabel(k, true)) + '</span><small>' + esc(nSites(c.coll[k] || 0)) + '</small></button>';
     }).join('');
     renderProvGrid('');
     $('#provFilter').value = '';
@@ -930,6 +965,7 @@
     window.addEventListener('hashchange', function () { handleHash(false); });
     desktopMQ.addEventListener('change', function () { renderChips(); TB.Map.resize(); updatePills(); syncLayout(); });
     window.addEventListener('resize', syncLayout);
+    setupChipsScroll();
     $('#chips').addEventListener('wheel', function (e) {
       if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && this.scrollWidth > this.clientWidth) { this.scrollLeft += e.deltaY; e.preventDefault(); }
     }, { passive: false });

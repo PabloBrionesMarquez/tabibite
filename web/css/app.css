@@ -102,7 +102,15 @@ svg{width:20px;height:20px;flex:none}
 .sg small{color:var(--ink-3);margin-left:auto;white-space:nowrap}
 
 /* ---------- Chips ---------- */
-.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none;margin:0 -16px;padding-inline:16px}
+.chips-wrap{position:relative}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none;margin:0 -16px;padding-inline:16px;overscroll-behavior-x:contain;--fl:0px;--fr:0px;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 var(--fl),#000 calc(100% - var(--fr)),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 var(--fl),#000 calc(100% - var(--fr)),transparent 100%)}
+.chips-wrap.can-l .chips{--fl:28px}.chips-wrap.can-r .chips{--fr:40px}
+.chips.dragging{cursor:grabbing;user-select:none}.chips.dragging .chip{pointer-events:none}
+.chips-arrow{display:none;position:absolute;top:calc(50% + 4px);transform:translateY(-50%);z-index:3;width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--ink);box-shadow:0 2px 8px rgba(11,17,32,.12);place-items:center;padding:0;cursor:pointer}
+.chips-arrow svg{width:16px;height:16px}.chips-arrow.l{left:-6px}.chips-arrow.r{right:-6px}
+@media (hover:hover) and (pointer:fine){.chips-wrap.can-l .chips-arrow.l,.chips-wrap.can-r .chips-arrow.r{display:grid}.chips{cursor:grab}}
+.chip.flag svg{width:20px;height:20px;margin-left:-2px}
+.coll-name{display:inline-flex;align-items:center;gap:6px}.coll-name svg{width:20px;height:20px}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:none;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:13.5px;font-weight:600;color:var(--ink);white-space:nowrap;box-shadow:0 1px 2px rgba(15,23,42,.05)}
 .chip svg{width:16px;height:16px}
@@ -312,7 +320,7 @@ svg{width:20px;height:20px;flex:none}
   .top{position:relative;grid-area:top;background:#fff!important;border-bottom:1px solid var(--line);padding:10px 20px}
   .app[data-view=map] .top{background:#fff}
   .controls{position:relative;grid-area:controls;top:auto;padding:14px 20px 4px;background:#fff!important;border:0!important;border-right:1px solid var(--line)!important}
-  .controls .chips{margin:0 -20px;padding-inline:20px;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
+  .controls .chips{margin:0 -20px;padding-inline:20px}
   .main{display:contents}
   .list-pane{position:relative;inset:auto;display:block!important;grid-area:list;padding:6px 20px 24px;background:#fff;border-right:1px solid var(--line)}
   .map-pane{position:relative;inset:auto;grid-area:map}
