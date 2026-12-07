@@ -811,7 +811,8 @@
   function hideWelcome() { var w = $('#welcome'); if (!w.hidden) { w.hidden = true; updatePills(); } }
   function renderWelcome() {
     var c = counts(), n = S.summary ? S.summary.total : 0;
-    $('#welcomeTitle').textContent = t('welcome.title', { n: (n >= 100 ? '+' : '') + TB.fmtInt(n) });
+    // «más de 4.700» se lee mejor que «+4.792» y sigue siendo verdad aunque se quite algún sitio
+    $('#welcomeTitle').textContent = t('welcome.title', { n: n > 1000 ? t('welcome.more', { n: TB.fmtInt(Math.floor((n - 1) / 100) * 100) }) : TB.fmtInt(n) });
     var top = TB.PROVINCES.slice().sort(function (a, b) { return (c.prov[b.code] || 0) - (c.prov[a.code] || 0); }).slice(0, 4);
     $('#welcomeProvs').innerHTML = top.map(function (p) { return '<button class="chip" data-prov="' + p.code + '">' + esc(p.name) + '</button>'; }).join('') +
       '<button class="chip prov" data-allprov>' + esc(t('all')) + '<svg><use href="#i-chev"/></svg></button>';
