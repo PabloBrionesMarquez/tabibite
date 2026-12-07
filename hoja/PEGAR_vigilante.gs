@@ -12,7 +12,7 @@
    Como mucho un email de cada tipo cada 6 horas.
    ============================================================ */
 
-var VIGILANTE_WEB = 'https://__DOMINIO__';
+var VIGILANTE_WEB = 'https://tabibite.com';
 
 function instalarVigilante() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'vigilarWeb') ScriptApp.deleteTrigger(t); });
