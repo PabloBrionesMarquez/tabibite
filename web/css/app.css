@@ -344,3 +344,5 @@ svg{width:20px;height:20px;flex:none}
 .mk-cl.prem{background:var(--prem);color:var(--gold);box-shadow:0 0 0 5px rgba(233,185,73,.3),0 3px 10px rgba(15,23,42,.25)}
 .coll-btn.prem{background:#fbf7ec;border-color:#efe0b5;color:var(--prem)}.coll-btn.prem .coll-name svg{color:#b8860b}
 .lists-grid{grid-template-columns:1fr;margin-top:4px}.modal-sub{margin:2px 0 0;color:var(--ink-2);font-size:13.5px}
+.btn-info{width:36px;height:36px;border:1px solid var(--line);border-radius:50%;background:#fff;color:var(--ink-2)}.btn-info svg{width:18px;height:18px}
+@media (max-width:380px){.btn-info{display:none}}

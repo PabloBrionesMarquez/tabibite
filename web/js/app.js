@@ -970,7 +970,14 @@
       if (!isDesktop()) setView('list');
     });
     $('#btnCanarias').addEventListener('click', function () { TB.Map.fitBbox(TB.Map.CANARIAS); });
-    $('#btnAbout').addEventListener('click', function () { renderAbout(); openModal('#aboutModal'); });
+    // El logo lleva al inicio: todo España en el mapa, sin filtros
+    $('#btnAbout').addEventListener('click', function () {
+      closeModals(); closeDetail(); resetFilters(); S.onlyFavs = false; S.sort = S.user ? 'near' : 'rel'; $('#sort').value = S.sort;
+      if (!isDesktop()) setView('map');
+      $('#listPane').scrollTop = 0;
+      applyFilters().then(fitAll);
+    });
+    $('#btnInfo').addEventListener('click', function () { renderAbout(); openModal('#aboutModal'); });
     $('#footAbout').addEventListener('click', function () { renderAbout(); openModal('#aboutModal'); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { var abierto = document.querySelector('.modal:not([hidden])'); if (abierto) closeModals(); else closeDetail(); } });
     window.addEventListener('hashchange', function () { handleHash(false); });
