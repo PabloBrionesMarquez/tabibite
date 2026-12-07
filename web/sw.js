@@ -1,6 +1,6 @@
 /* TabiBite — service worker: la app abre sin conexión y guarda la última lista descargada.
    Sube VERSION cada vez que publiques cambios en el código para que los móviles se actualicen. */
-var VERSION = 'tb-v21';
+var VERSION = 'tb-v22';
 var SHELL = [
   './', 'index.html', 'css/app.css', 'js/config.js', 'js/provinces.js', 'js/core.js', 'js/datos.js', 'js/i18n.js', 'js/store.js', 'js/map.js', 'js/app.js',
   'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css', 'vendor/pmtiles.js', 'data/basemap.json',
@@ -29,7 +29,7 @@ self.addEventListener('fetch', function (e) {
   if (req.method !== 'GET') return;
   var url = new URL(req.url);
   // Portero: el resumen y las provincias abiertas se guardan para usar la web sin conexión
-  if (/^\/v1\/(resumen|provincia\/)/.test(url.pathname)) {
+  if (/^\/v1\/(resumen|provincia\/|lista\/)/.test(url.pathname)) {
     e.respondWith(networkFirst(req, 'tb-datos'));
     return;
   }

@@ -27,7 +27,8 @@
   function isDesktop() { return desktopMQ.matches; }
   function provByCode(code) { return TB.PROVINCES.filter(function (p) { return p.code === code; })[0]; }
   function provBySlug(sl) { return TB.PROVINCES.filter(function (p) { return TB.slug(p.name) === sl; })[0]; }
-  var FLAG = { portugal: 'f-pt', italia: 'f-it' };
+  var FLAG = { portugal: 'f-pt', italia: 'f-it', carretera: 'i-car' };
+  var SPECIAL = ['carretera', 'portugal', 'italia'];
   // Carrusel de filtros: difuminado y flechas solo hacia donde hay más
   function chipsEdges() {
     var c = $('#chips'), w = $('#chipsWrap'); if (!c || !w) return;
@@ -132,6 +133,7 @@
   function scopeOf() {
     if (S.onlyFavs) return 'favs';
     if (S.prov) return 'prov';
+    if (S.coll) return 'coll';
     if (S.bbox) return 'bbox';
     if (S.coll || S.q || S.cats.length || S.prices.length || S.onlyNew || S.onlyTried) return 'buscar';
     if (S.user) return 'cerca';
@@ -139,6 +141,7 @@
   }
   function fetchBase(sc) {
     if (sc === 'prov') return TB.Store.provincia(S.prov).then(function (recs) { indexar(recs); return { recs: recs }; });
+    if (sc === 'coll') return TB.Store.coleccion(S.coll).then(function (recs) { indexar(recs); return { recs: recs }; });
     if (sc === 'bbox') return cargarZona(S.bbox);
     if (sc === 'favs') return completarFavs().then(function () { return { recs: favRecords() }; });
     var near = sc === 'cerca' || (S.sort === 'near' && S.user);
@@ -182,7 +185,7 @@
       res.sort(cmp);
       S.results = res;
       S.total = d.total != null ? Math.max(d.total, res.length) : res.length;
-      var keep = opts.keepMap && (sc === 'prov' || sc === 'bbox' || sc === 'favs');
+      var keep = opts.keepMap && (sc === 'prov' || sc === 'coll' || sc === 'bbox' || sc === 'favs');
       if (S.mapReady && !keep) {
         if (sc === 'inicio') TB.Map.setBubbles(bubbles());
         else TB.Map.setData(res.map(function (x) { return x.r; }));
@@ -227,7 +230,7 @@
     hasPrices = [1, 2, 3, 4].filter(function (n) { return s.precios[n]; });
     hasNew = !!s.nuevos;
     hasRoad = !!(s.colls && s.colls.carretera);
-    hasColls = ['portugal', 'italia'].filter(function (k) { return s.colls && s.colls[k]; });
+    hasColls = SPECIAL.filter(function (k) { return s.colls && s.colls[k]; });
     hasTried = !!s.probados;
   }
   function chip(label, attrs, on, cls, icon, title) {
@@ -239,10 +242,9 @@
     var anyFilter = S.q || S.prov || S.coll || S.cats.length || S.prices.length || S.onlyNew || S.onlyTried || S.bbox || (S.onlyFavs && isDesktop());
     h.push(chip(t('chip.all'), 'data-chip="all"', !anyFilter));
     if (S.prov) h.push(chip(provByCode(S.prov).name, 'data-chip="prov"', true, 'prov', 'i-x'));
-    else if (S.coll && S.coll !== 'carretera' && hasColls.indexOf(S.coll) < 0) h.push(chip(collLabel(S.coll), 'data-chip="prov"', true, 'prov', 'i-x'));
-    else h.push(chip(t('chip.prov'), 'data-chip="prov"', false, 'prov', 'i-down'));
-    if (hasRoad) h.push(chip(t('chip.road'), 'data-chip="road"', S.coll === 'carretera', '', 'i-car'));
-    hasColls.forEach(function (k) { h.push(chip(collLabel(k), 'data-chip="coll" data-v="' + k + '"', S.coll === k, 'flag', FLAG[k])); });
+    else h.push(chip(t('chip.spain'), 'data-chip="prov"', false, 'prov', 'i-down'));
+    if (S.coll) h.push(chip(collLabel(S.coll, true), 'data-chip="lists"', true, 'prem', 'i-x'));
+    else if (hasColls.length) h.push(chip(t('chip.lists'), 'data-chip="lists"', false, 'prem', 'i-star'));
     if (isDesktop()) h.push(chip(t('chip.favs'), 'data-chip="favs"', S.onlyFavs, '', S.onlyFavs ? 'i-heart-f' : 'i-heart'));
     if (hasTried) h.push(chip(t('chip.tried'), 'data-chip="tried"', S.onlyTried, '', 'i-check', t('chip.triedTitle')));
     if (hasNew) h.push(chip(t('chip.new'), 'data-chip="new"', S.onlyNew));
@@ -266,9 +268,8 @@
     var b = e.target.closest('[data-chip]'); if (!b) return;
     var k = b.dataset.chip, v = b.dataset.v;
     if (k === 'all') { resetFilters(); fitAll(); }
-    else if (k === 'prov') { if (S.prov || (S.coll && S.coll !== 'carretera' && hasColls.indexOf(S.coll) < 0)) { S.prov = ''; S.coll = ''; setHash(''); fitAll(); } else return openProvModal(); }
-    else if (k === 'coll') { if (S.coll === v) { S.coll = ''; setHash(''); fitAll(); } else return selectColl(v); }
-    else if (k === 'road') { if (S.coll === 'carretera') { S.coll = ''; setHash(''); fitAll(); } else return selectColl('carretera'); }
+    else if (k === 'prov') { if (S.prov) { S.prov = ''; setHash(''); fitAll(); } else return openProvModal(); }
+    else if (k === 'lists') { if (S.coll) { S.coll = ''; setHash(''); fitAll(); } else return openListsModal(); }
     else if (k === 'favs') S.onlyFavs = !S.onlyFavs;
     else if (k === 'tried') S.onlyTried = !S.onlyTried;
     else if (k === 'new') { S.onlyNew = !S.onlyNew; if (S.onlyNew) S.sort = 'new'; }
@@ -585,13 +586,16 @@
     Object.keys(sum.provs).forEach(function (k) { if (k !== '_') byProv[k] = sum.provs[k].n; });
     return { prov: byProv, coll: sum.colls || {} };
   }
+  function openListsModal() {
+    var c = counts();
+    $('#listsGrid').innerHTML = SPECIAL.filter(function (k) { return c.coll[k]; }).map(function (k) {
+      return '<button class="coll-btn prem" data-coll="' + k + '"><span class="coll-name"><svg><use href="#' + FLAG[k] + '"/></svg>' + esc(collLabel(k)) + '</span><small>' + esc(nSites(c.coll[k] || 0)) + '</small></button>';
+    }).join('');
+    openModal('#listsModal');
+  }
   function openProvModal() {
     var c = counts();
-    var shown = ['carretera', 'portugal', 'italia'].filter(function (k) { return c.coll[k]; });
-    $('#provColls').hidden = !shown.length;
-    $('#provColls').innerHTML = shown.map(function (k) {
-      return '<button class="coll-btn" data-coll="' + k + '"><span class="coll-name"><svg><use href="#' + (FLAG[k] || 'i-car') + '"/></svg>' + esc(collLabel(k, true)) + '</span><small>' + esc(nSites(c.coll[k] || 0)) + '</small></button>';
-    }).join('');
+    $('#provColls').hidden = true;
     renderProvGrid('');
     $('#provFilter').value = '';
     openModal('#provModal');
@@ -862,6 +866,12 @@
     });
     if ('serviceWorker' in navigator && location.protocol === 'https:') {
       try { navigator.serviceWorker.register('sw.js').catch(function () { /* sin SW */ }); } catch (e) { /* entorno sin SW */ }
+      // Versión nueva publicada: se recarga una vez (salvo si hay una ventana abierta, para no perder lo escrito)
+      var habiaSW = !!navigator.serviceWorker.controller, recargando = false;
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (!habiaSW || recargando || document.querySelector('.modal:not([hidden])')) return;
+        recargando = true; location.reload();
+      });
     }
   }
 
@@ -917,6 +927,7 @@
     });
     $('#provGrid').addEventListener('click', function (e) { var b = e.target.closest('[data-prov]'); if (b) selectProv(b.dataset.prov); });
     $('#provColls').addEventListener('click', function (e) { var b = e.target.closest('[data-coll]'); if (b) selectColl(b.dataset.coll); });
+    $('#listsGrid').addEventListener('click', function (e) { var b = e.target.closest('[data-coll]'); if (b) selectColl(b.dataset.coll); });
     $('#provFilter').addEventListener('input', function (e) { renderProvGrid(e.target.value); });
     document.querySelectorAll('.modal').forEach(function (m) {
       m.addEventListener('click', function (e) { if (e.target === m || e.target.closest('[data-close]')) m.hidden = true; });

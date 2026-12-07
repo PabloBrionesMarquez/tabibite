@@ -85,6 +85,17 @@
           });
       return p.then(function (recs) { var out = recs.map(function (o) { return TB.Datos.hidratar(o); }); provs[code] = out; return out; });
     },
+    // Lista especial entera (carretera, Portugal, Italia)
+    coleccion: function (k) {
+      var key = 'c-' + k;
+      if (provs[key]) return Promise.resolve(provs[key]);
+      var p = !remoto
+        ? motorLocal().then(function (m) { return m.coleccion(k); })
+        : pedir('/v1/lista/' + encodeURIComponent(k)).then(function (r) { guardarProv(key, r.recs); return r.recs; }, function (e) {
+            var c = lsGet(LS + 'p' + key); if (c) { Store.offline = !e.limite; return c; } throw e;
+          });
+      return p.then(function (recs) { var out = recs.map(function (o) { return TB.Datos.hidratar(o); }); provs[key] = out; return out; });
+    },
     cargada: function (code) { return !!provs[code]; },
     buscar: function (params) {
       var conv = function (r) { return { total: r.total, items: r.items.map(function (o) { return TB.Datos.hidratar(o, true); }) }; };

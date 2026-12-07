@@ -51,6 +51,7 @@
   <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 11v6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="7.8" r="1.2" fill="currentColor"/></symbol>
   <symbol id="i-car" viewBox="0 0 24 24"><path d="M4 16v-4l2-5h12l2 5v4M4 16h16v3h-3v-3M7 16v3H4v-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="7.5" cy="13" r="1.1" fill="currentColor"/><circle cx="16.5" cy="13" r="1.1" fill="currentColor"/></symbol>
   <symbol id="i-share-ios" viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4M6 11H5v10h14V11h-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z" fill="currentColor"/></symbol>
   <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="f-pt" viewBox="0 0 24 24"><clipPath id="fpt"><rect x="2" y="5.5" width="20" height="13" rx="2.5"/></clipPath><g clip-path="url(#fpt)"><rect x="2" y="5" width="8" height="14" fill="#046A38"/><rect x="10" y="5" width="12" height="14" fill="#DA291C"/><circle cx="10" cy="12" r="2.6" fill="#FFE000" stroke="#fff" stroke-width=".6"/></g><rect x="2" y="5.5" width="20" height="13" rx="2.5" fill="none" stroke="rgba(0,0,0,.12)"/></symbol>
@@ -189,6 +190,17 @@
     <input class="modal-filter" id="provFilter" type="search" data-i18n-ph="provFilter" data-i18n-aria="provFilter" autocomplete="off">
     <div class="prov-colls" id="provColls"></div>
     <div class="prov-grid" id="provGrid"></div>
+  </div>
+</div>
+
+<!-- Listas especiales -->
+<div class="modal" id="listsModal" role="dialog" aria-modal="true" aria-labelledby="listsTitle" hidden>
+  <div class="modal-card">
+    <div class="modal-head">
+      <div><h2 id="listsTitle" data-i18n="listsTitle"></h2><p class="modal-sub" data-i18n="listsSub"></p></div>
+      <button class="icon-btn" data-close data-i18n-aria="close"><svg><use href="#i-x"/></svg></button>
+    </div>
+    <div class="prov-colls lists-grid" id="listsGrid"></div>
   </div>
 </div>
 

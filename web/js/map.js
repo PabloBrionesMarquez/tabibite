@@ -77,7 +77,7 @@
     var m;
     if (p.cluster) {
       var n = p.point_count, size = n < 10 ? 36 : n < 50 ? 42 : n < 200 ? 50 : 58;
-      el.className = 'mk mk-cl';
+      el.className = 'mk mk-cl' + (p.prem && p.prem === p.point_count ? ' prem' : '');
       el.style.width = el.style.height = size + 'px';
       el.textContent = p.point_count_abbreviated;
       el.setAttribute('role', 'button');
@@ -93,8 +93,8 @@
       });
       m = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat(coords);
     } else {
-      el.className = 'mk mk-pt' + (opts.isFav && opts.isFav(p.id) ? ' fav' : '') + (p.id === selectedId ? ' sel' : '');
-      el.innerHTML = '<i>' + forkSvg() + '</i>';
+      el.className = 'mk mk-pt' + (p.prem ? ' prem k-' + p.k : '') + (opts.isFav && opts.isFav(p.id) ? ' fav' : '') + (p.id === selectedId ? ' sel' : '');
+      el.innerHTML = '<i>' + (p.k === 'carretera' ? '<svg aria-hidden="true"><use href="#i-car"/></svg>' : forkSvg()) + '</i>';
       el.dataset.id = p.id;
       el.title = p.name;
       el.setAttribute('role', 'button');
@@ -130,7 +130,8 @@
     return {
       type: 'FeatureCollection',
       features: records.filter(function (r) { return r.lat != null; }).map(function (r) {
-        return { type: 'Feature', properties: { id: r.id, name: r.nombre }, geometry: { type: 'Point', coordinates: [r.lng, r.lat] } };
+        var k = r.coleccion || 'espana';
+        return { type: 'Feature', properties: { id: r.id, name: r.nombre, k: k, prem: k === 'espana' ? 0 : 1 }, geometry: { type: 'Point', coordinates: [r.lng, r.lat] } };
       })
     };
   }
@@ -216,7 +217,8 @@
       if (opts.desktop) map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
       return new Promise(function (resolve) {
         map.on('load', function () {
-          map.addSource('r', { type: 'geojson', data: pendingData || { type: 'FeatureCollection', features: [] }, cluster: true, clusterRadius: 46, clusterMaxZoom: 12 });
+          map.addSource('r', { type: 'geojson', data: pendingData || { type: 'FeatureCollection', features: [] }, cluster: true, clusterRadius: 46, clusterMaxZoom: 12,
+            clusterProperties: { prem: ['+', ['get', 'prem']] } });
           map.addLayer({ id: 'r-hit', type: 'circle', source: 'r', paint: { 'circle-radius': 1, 'circle-opacity': 0, 'circle-stroke-opacity': 0 } });
           pendingData = null;
           if (pendingBubbles) { setBubbles(pendingBubbles); pendingBubbles = null; }

@@ -12,7 +12,7 @@ TYPE    Plus Jakarta Sans (autoalojada). LAYOUT móvil: mapa a pantalla completa
 /* Fraunces solo para el nombre (logo) */
 @font-face{font-family:"Fraunces";font-weight:800;font-display:swap;src:url(../fonts/fraunces-800.woff2) format("woff2")}
 
-:root{
+:root{--prem:#0B1120;--gold:#E9B949;
   color-scheme:light;
   --blue:#365ce2;--blue-d:#2747c4;--blue-50:#eef3ff;--blue-100:#dbe6fe;
   --ink:#0b1120;--ink-2:#475569;--ink-3:#64748b;--line:#e2e8f0;--line-2:#cbd5e1;
@@ -336,3 +336,11 @@ svg{width:20px;height:20px;flex:none}
   .toast{bottom:24px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Listas especiales (premium): negro y dorado */
+.chip.prem svg{color:var(--gold)}.chip.prem.on{background:var(--prem);border-color:var(--prem);color:#fff}.chip.prem.on svg{color:var(--gold)}
+.mk-pt.prem i{background:var(--prem);border-color:var(--gold)}.mk-pt.prem svg{color:var(--gold)}
+.mk-pt.prem.sel i{background:#000;box-shadow:0 0 0 8px rgba(233,185,73,.3),0 4px 12px rgba(15,23,42,.35)}
+.mk-cl.prem{background:var(--prem);color:var(--gold);box-shadow:0 0 0 5px rgba(233,185,73,.3),0 3px 10px rgba(15,23,42,.25)}
+.coll-btn.prem{background:#fbf7ec;border-color:#efe0b5;color:var(--prem)}.coll-btn.prem .coll-name svg{color:#b8860b}
+.lists-grid{grid-template-columns:1fr;margin-top:4px}.modal-sub{margin:2px 0 0;color:var(--ink-2);font-size:13.5px}

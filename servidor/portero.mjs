@@ -525,6 +525,18 @@ var window = globalThis;
     if (!this.fichas[code]) { var t = this.provinciaTxt(code); this.fichas[code] = t ? JSON.parse(t) : []; }
     return this.fichas[code];
   };
+  // Lista especial entera (carretera, Portugal, Italia): como una provincia, con todos sus sitios
+  Motor.prototype.coleccionTxt = function (k) {
+    this.colTxt = this.colTxt || {};
+    if (this.colTxt[k] != null) return this.colTxt[k];
+    var C = this._c(), ids = {}, self = this, out = [];
+    for (var i = 0; i < C.length; i++) if (C[i][9] === k) (ids[C[i][1]] = ids[C[i][1]] || {})[C[i][0]] = 1;
+    Object.keys(ids).forEach(function (code) {
+      self.provincia(code).forEach(function (f) { if (ids[code][f.id] && (f.coleccion || 'espana') === k) out.push(f); });
+    });
+    return (this.colTxt[k] = out.length ? JSON.stringify(out) : '');
+  };
+  Motor.prototype.coleccion = function (k) { var t = this.coleccionTxt(k); return t ? JSON.parse(t) : []; };
   Motor.prototype.sitio = function (id) {
     var C = this._c();
     if (!this.porId) { var m = this.porId = {}; for (var k = 0; k < C.length; k++) m[C[k][0]] = k; }
@@ -812,6 +824,14 @@ export default {
 
     if (ruta === 'resumen') {
       return respuesta(m.secs.TB1, 200, origen);
+    }
+    if (ruta === 'lista') {
+      if (!/^[a-z]{2,20}$/.test(arg) || arg === 'espana' || !(m.resumen.colls || {})[arg]) return error('lista', 404, origen);
+      const espera = lim('prov', +env.LIM_PROVINCIAS || 30);
+      if (espera) return error('limite', 429, origen, { 'Retry-After': String(espera) });
+      const txt = m.coleccionTxt(arg);
+      if (!txt) return error('lista', 404, origen);
+      return respuesta('{"gen":' + JSON.stringify(m.resumen.gen) + ',"code":"c-' + arg + '","recs":' + txt + '}', 200, origen);
     }
     if (ruta === 'provincia') {
       if (!/^(\d{2}|_)$/.test(arg)) return error('provincia', 404, origen);
