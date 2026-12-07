@@ -625,10 +625,10 @@
     S.coll = k; S.prov = ''; S.bbox = null; S.nearOpen = false;
     closeModals(); hideWelcome();
     setHash('c-' + k);
-    return applyFilters().then(function () { if (!o.noFit && S.coll === k) TB.Map.fitBbox(boundsOfResults() || TB.COLLECTIONS[k].bbox, { instant: o.instant }); });
+    return applyFilters().then(function () { if (!o.noFit && S.coll === k) TB.Map.fitBbox(boundsOfResults(0, TB.COLLECTIONS[k].bbox) || TB.COLLECTIONS[k].bbox, { instant: o.instant }); });
   }
-  function boundsOfResults(maxN) {
-    var pts = S.results.filter(function (x) { return x.r.lat != null; });
+  function boundsOfResults(maxN, dentro) {
+    var pts = S.results.filter(function (x) { return x.r.lat != null && (!dentro || (x.r.lng >= dentro[0] && x.r.lat >= dentro[1] && x.r.lng <= dentro[2] && x.r.lat <= dentro[3])); });
     if (!pts.length || (maxN && pts.length > maxN)) return null;
     var b = [180, 90, -180, -90];
     pts.forEach(function (x) { b[0] = Math.min(b[0], x.r.lng); b[1] = Math.min(b[1], x.r.lat); b[2] = Math.max(b[2], x.r.lng); b[3] = Math.max(b[3], x.r.lat); });
