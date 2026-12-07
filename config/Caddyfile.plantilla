@@ -4,7 +4,8 @@
 	email __CORREO__
 }
 
-www.__DOMINIO__ {
+# www y, si los tienes, el mismo nombre con la otra terminación (p. ej. tabibite.es) llevan al dominio principal
+www.__DOMINIO__ __OTROS__ {
 	redir https://__DOMINIO__{uri} permanent
 }
 

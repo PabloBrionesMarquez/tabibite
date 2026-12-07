@@ -70,15 +70,46 @@ if [ -n "$MI_IP" ]; then  # la vigilancia de bloqueos la necesita si el proveedo
   sed -i '/^IP_PUBLICA=/d' /etc/tabibite/tabibite.env; echo "IP_PUBLICA=\"$MI_IP\"" >> /etc/tabibite/tabibite.env
   chown root:tabibite /etc/tabibite/tabibite.env; chmod 640 /etc/tabibite/tabibite.env
 fi
-DNS_IP=$(getent ahostsv4 "$DOMINIO" | awk '{print $1; exit}')
-if [ "$PRUEBA" = 1 ]; then ojo "Modo prueba: no se comprueba el DNS"
-elif [ -n "$MI_IP" ] && [ "$DNS_IP" = "$MI_IP" ]; then ok "$DOMINIO apunta a este servidor ($MI_IP)"
-else
-  mal "$DOMINIO todavía no apunta a este servidor (apunta a: ${DNS_IP:-nada}; este servidor es: ${MI_IP:-?})."
-  echo "   Sin eso no se puede poner el candado HTTPS. Revisa la Zona DNS donde compraste el dominio (registro A = $MI_IP),"
-  echo "   espera una hora y vuelve a pegar la misma línea: el instalador seguirá donde lo dejó."
+ip_v4() { getent ahostsv4 "$1" 2>/dev/null | awk '{print $1; exit}'; }
+ipv6_ajenas() {  # direcciones IPv6 (AAAA) de un nombre que NO son de este servidor
+  python3 - "$1" <<'PY6'
+import json, socket, subprocess, sys
+try: dns = {a[4][0] for a in socket.getaddrinfo(sys.argv[1], None, socket.AF_INET6)}
+except Exception: dns = set()
+try: mias = {x['local'] for i in json.loads(subprocess.run(['ip', '-6', '-j', 'addr'], capture_output=True, text=True).stdout) for x in i.get('addr_info', [])}
+except Exception: mias = set()
+print(' '.join(sorted(dns - mias)))
+PY6
+}
+dns_mal() {  # nombre, qué pasa
+  mal "$1: $2"
+  echo "   Sin eso no se puede poner el candado HTTPS. En la Zona DNS donde compraste el dominio:"
+  echo "   registro A = $MI_IP para «@» y para «www», y ningún registro AAAA."
+  echo "   Después espera una hora y vuelve a pegar la misma línea: el instalador seguirá donde lo dejó."
   exit 1
+}
+if [ "$PRUEBA" = 1 ]; then ojo "Modo prueba: no se comprueba el DNS"
+else
+  for H in "$DOMINIO" "www.$DOMINIO"; do
+    A=$(ip_v4 "$H"); V6=$(ipv6_ajenas "$H")
+    [ -n "$MI_IP" ] && [ "$A" = "$MI_IP" ] || dns_mal "$H" "todavía no apunta a este servidor (apunta a: ${A:-nada}; este servidor es: ${MI_IP:-?})"
+    [ -z "$V6" ] || dns_mal "$H" "tiene un registro AAAA que lleva a otro sitio ($V6). Hay que borrarlo"
+  done
+  ok "$DOMINIO y www.$DOMINIO apuntan a este servidor ($MI_IP)"
+  # El mismo nombre con la otra terminación (.com o .es) lleva al dominio principal, si ya apunta aquí
+  REDIRIGIR=""; BASE="${DOMINIO%.*}"
+  for EXT in com es; do
+    OTRO="$BASE.$EXT"; [ "$OTRO" = "$DOMINIO" ] && continue
+    for H in "$OTRO" "www.$OTRO"; do
+      if [ "$(ip_v4 "$H")" = "$MI_IP" ] && [ -z "$(ipv6_ajenas "$H")" ]; then REDIRIGIR="$REDIRIGIR $H"
+      elif [ -n "$(ip_v4 "$H")" ]; then ojo "$H existe pero no apunta (solo) a este servidor: si es tuyo, pon el registro A = $MI_IP, borra los AAAA y vuelve a pegar la línea"; fi
+    done
+  done
+  REDIRIGIR="${REDIRIGIR# }"
 fi
+sed -i '/^REDIRIGIR=/d' /etc/tabibite/sitio.conf; echo "REDIRIGIR=\"${REDIRIGIR:-}\"" >> /etc/tabibite/sitio.conf
+chown root:tabibite /etc/tabibite/sitio.conf; chmod 640 /etc/tabibite/sitio.conf
+[ -n "${REDIRIGIR:-}" ] && ok "También llevarán a $DOMINIO: $REDIRIGIR"
 
 
 # ── 1. Programas ──
@@ -157,7 +188,7 @@ fi
 
 # ── 6. HTTPS y web ──
 paso "6/8 · Web con HTTPS (Caddy)"
-sed -e "s|__DOMINIO__|$DOMINIO|g" -e "s|__CORREO__|$CORREO|g" /opt/tabibite/config/Caddyfile.plantilla > /etc/caddy/Caddyfile.nuevo
+sed -e "s|__DOMINIO__|$DOMINIO|g" -e "s|__CORREO__|$CORREO|g" -e "s|__OTROS__|${REDIRIGIR:-}|g" /opt/tabibite/config/Caddyfile.plantilla > /etc/caddy/Caddyfile.nuevo
 [ "$PRUEBA" = 1 ] && sed -i "s|^\temail .*|&\n\tlocal_certs|" /etc/caddy/Caddyfile.nuevo
 caddy validate --config /etc/caddy/Caddyfile.nuevo --adapter caddyfile >/dev/null 2>&1 || parar "La configuración de Caddy no es válida: $(caddy validate --config /etc/caddy/Caddyfile.nuevo --adapter caddyfile 2>&1 | tail -2)"
 [ -f /etc/caddy/Caddyfile ] && [ ! -f /etc/caddy/Caddyfile.original ] && cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.original
@@ -200,6 +231,7 @@ echo "Esperando al certificado HTTPS…"
 for i in $(seq 1 36); do $CURL -fsS -o /dev/null --max-time 10 "https://$DOMINIO/" && break; sleep 5; done
 comprueba "La web abre con HTTPS: https://$DOMINIO" "$CURL -fsS --max-time 15 https://$DOMINIO/ | grep -q TabiBite"
 comprueba "www.$DOMINIO lleva a $DOMINIO" "$CURL -sS -o /dev/null -w '%{http_code}' --max-time 15 https://www.$DOMINIO/ | grep -q 30"
+for H in ${REDIRIGIR:-}; do comprueba "$H lleva a $DOMINIO" "$CURL -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 15 https://$H/ | grep -q '^30[18] https://$DOMINIO/'"; done
 comprueba "El portero entrega la lista por partes" "$CURL -fsS --max-time 15 -H 'Origin: https://$DOMINIO' https://$DOMINIO/v1/resumen | python3 -c 'import json,sys; assert json.load(sys.stdin)[\"total\"] >= 100'"
 comprueba "Desde otra web no se puede leer la lista" "[ \"\$($CURL -s -o /dev/null -w '%{http_code}' -H 'Origin: https://copion.com' https://$DOMINIO/v1/resumen)\" = 403 ]"
 comprueba "La copia de la lista está guardada" "$CURL -fsS --max-time 15 https://$DOMINIO/estado | python3 -c 'import json,sys; assert json.load(sys.stdin)[\"copia\"]'"

@@ -31,7 +31,7 @@ if echo "$CAMBIOS" | grep -qE '^(servidor/|config/tabibite.service)'; then
 fi
 if echo "$CAMBIOS" | grep -q '^config/Caddyfile.plantilla'; then
   . /etc/tabibite/sitio.conf
-  sed -e "s|__DOMINIO__|$DOMINIO|g" -e "s|__CORREO__|$CORREO|g" config/Caddyfile.plantilla > /etc/caddy/Caddyfile.nuevo
+  sed -e "s|__DOMINIO__|$DOMINIO|g" -e "s|__CORREO__|$CORREO|g" -e "s|__OTROS__|${REDIRIGIR:-}|g" config/Caddyfile.plantilla > /etc/caddy/Caddyfile.nuevo
   if caddy validate --config /etc/caddy/Caddyfile.nuevo --adapter caddyfile >/dev/null 2>&1; then
     mv /etc/caddy/Caddyfile.nuevo /etc/caddy/Caddyfile && systemctl reload caddy && echo "Caddy recargado"
   else
