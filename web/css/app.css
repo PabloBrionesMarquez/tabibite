@@ -346,4 +346,5 @@ svg{width:20px;height:20px;flex:none}
 .coll-btn.prem{background:#fbf7ec;border-color:#efe0b5;color:var(--prem)}.coll-btn.prem .coll-name svg{color:#b8860b}
 .lists-grid{grid-template-columns:1fr;margin-top:4px}.modal-sub{margin:2px 0 0;color:var(--ink-2);font-size:13.5px}
 .btn-info{width:36px;height:36px;border:1px solid var(--line);border-radius:50%;background:#fff;color:var(--ink-2)}.btn-info svg{width:18px;height:18px}
-@media (max-width:460px){.btn-sug .lbl-corto,.btn-sug .lbl-largo{display:none}.btn-sug{width:38px;padding:0;justify-content:center}.btn-sug svg{width:18px;height:18px}}
+@media (max-width:460px){.btn-sug .lbl-corto,.btn-sug .lbl-largo{display:none}.btn-sug{width:38px;padding:0;justify-content:center}.btn-sug svg{width:18px;height:18px}.btn-ghost span{display:none}.btn-ghost{padding:0 10px}.brand-name{font-size:18px}.top-actions{gap:5px}.brand{flex-shrink:0}.brand-name{white-space:nowrap}}
+@media (max-width:400px){.brand{gap:6px}.brand-name{font-size:17px}.top-actions{gap:4px}.lang-switch{padding:2px}}
