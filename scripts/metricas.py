@@ -35,9 +35,12 @@ INTERESA = ('"uri":"/v1/', '"uri":"/"', '"uri":"/?', '"uri":"/index.html')
 
 def origen_de(texto):
     """De dónde viene la persona: X, Linktree, Google…, a partir de la web anterior o de ?ref=."""
-    t = (texto or '').lower()
+    t = (texto or '').lower().strip()
     if not t:
         return None
+    alias = {'x': 'x', 'tw': 'x', 'twitter': 'x', 'lt': 'linktree', 'ig': 'instagram', 'wa': 'whatsapp', 'fb': 'facebook', 'tg': 'telegram'}
+    if t in alias:
+        return alias[t]
     reglas = [
         ('x', ('t.co', 'twitter', 'x.com', 'tweetdeck')),
         ('linktree', ('linktr', 'linktree')),
@@ -92,6 +95,10 @@ def calcular():
             d = json.loads(linea)
         except ValueError:
             continue
+        ts = float(d.get('ts') or 0)
+        if not ts:
+            continue
+        primero = ts if primero is None else min(primero, ts)
         r = d.get('request') or {}
         cab = r.get('headers') or {}
         ua = (cab.get('User-Agent') or [''])[0]
@@ -103,10 +110,6 @@ def calcular():
         ref = (cab.get('Referer') or [''])[0]
         if '/metricas' in ref or uri.startswith('/v1/metricas'):
             continue  # Pablo mirando sus métricas no cuenta
-        ts = float(d.get('ts') or 0)
-        if not ts:
-            continue
-        primero = ts if primero is None else min(primero, ts)
         dia = datetime.fromtimestamp(ts, ZONA).date().isoformat()
         ip = r.get('client_ip') or r.get('remote_ip') or ''
         quien = hashlib.sha256((dia + '|' + ip + '|' + ua).encode()).hexdigest()[:16]
@@ -212,10 +215,12 @@ def main():
     dias, primero = calcular()
     dia_primero = datetime.fromtimestamp(primero, ZONA).date().isoformat() if primero else None
     for dia, D in dias.items():
-        # El día más antiguo del registro puede estar a medias (lo anterior ya se borró): no pisa lo que había
-        if dia == dia_primero and dia in guardado['dias']:
+        nuevo = resumir(D)
+        # El día más antiguo del registro puede estar a medias (lo anterior ya se borró): nunca baja lo que había
+        viejo = guardado['dias'].get(dia)
+        if dia == dia_primero and viejo and viejo.get('aperturas', 0) > nuevo['aperturas']:
             continue
-        guardado['dias'][dia] = resumir(D)
+        guardado['dias'][dia] = nuevo
     guardado['dias'] = dict(sorted(guardado['dias'].items())[-DIAS_GUARDADOS:])
     guardado['actualizado'] = datetime.now(ZONA).isoformat(timespec='seconds')
     tmp = SALIDA + '.tmp'
