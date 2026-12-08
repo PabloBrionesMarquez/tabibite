@@ -218,10 +218,7 @@
       S.cercaN = cerca.length; S.cercaTotal = cerca.length ? d.cerca.total : 0; S.cercaRadio = (d.cerca && d.cerca.radio) || 50;
       S.results = res.concat(cerca);
       var keep = opts.keepMap && (sc === 'prov' || sc === 'coll' || sc === 'bbox' || sc === 'favs');
-      if (S.mapReady && !keep) {
-        if (sc === 'inicio') TB.Map.setBubbles(bubbles());
-        else TB.Map.setData(S.results.map(function (x) { return x.r; }));
-      }
+      if (S.mapReady && !keep) pintarMapa();
       if (S.mapReady) TB.Map.showPlace(S.cercaN ? S.lugar : null);
       renderChips(); renderList(); updatePills(); renderNear();
       return res;
@@ -234,6 +231,19 @@
       else if (e && e.limite) toast(t('toast.limit'));
       else { if (window.console) console.warn('[datos]', e); toast(t('toast.loadErr')); }
     });
+  }
+  // Qué pinta el mapa: las burbujas de las provincias (inicio, o «cerca de ti» viendo España entera) o los sitios.
+  // Con la ubicación solo llegan los 60 más cercanos: al alejar, sin burbujas, España se quedaba vacía con un «60».
+  var Z_PAIS = 6.8, capa = '';
+  function quiereBurbujas() { return S.scope === 'inicio' || (S.scope === 'cerca' && TB.Map.getZoom() < Z_PAIS); }
+  function pintarMapa() {
+    if (!S.mapReady) return;
+    if (quiereBurbujas()) { TB.Map.setBubbles(bubbles()); capa = 'burbujas'; }
+    else { TB.Map.setData(S.results.map(function (x) { return x.r; })); capa = 'sitios'; }
+  }
+  function cambiaCapa() {
+    if (!S.mapReady || S.scope !== 'cerca') return;
+    if ((quiereBurbujas() ? 'burbujas' : 'sitios') !== capa) pintarMapa();
   }
   // Sin búsqueda ni ubicación, primero los sitios mejor documentados: probados, nuevos, con "qué pedir", con tipo de cocina.
   // Dentro de cada grupo, un orden que cambia cada día: así no salen siempre los mismos (ni por orden alfabético).
@@ -322,7 +332,12 @@
 
   /* ---------- Etiquetas ---------- */
   function tagsHtml(r, d, full) {
-    var tags = [];
+    var tags = [], k = r.coleccion || 'espana';
+    if (k !== 'espana' && TB.COLLECTIONS[k]) {
+      var lab = collLabel(k), icono = FLAG[k] ? '<svg><use href="#' + FLAG[k] + '"/></svg>' : '';
+      if (full) tags.push('<button class="tag lista" data-coll="' + esc(k) + '" title="' + esc(t('lista.ver', { x: lab })) + '">' + icono + esc(lab) + '</button>');
+      else if (S.coll !== k && TB.norm(whereText(r)).indexOf(TB.norm(lab)) < 0) tags.push('<span class="tag lista">' + icono + esc(lab) + '</span>');
+    }
     if (TB.isNew(r, C.newDays)) tags.push('<span class="tag new">' + esc(t('isNew')) + '</span>');
     if (r.probado && !full) tags.push('<span class="tag tried"><svg><use href="#i-check"/></svg>' + esc(t('chip.tried')) + '</span>');
     if (r.pendiente && !full) tags.push('<span class="tag pend">' + esc(t('pend')) + '</span>');
@@ -993,6 +1008,13 @@
       m.addEventListener('click', function (e) { if (e.target === m || e.target.closest('[data-close]')) m.hidden = true; });
     });
     $('#dClose').addEventListener('click', closeDetail);
+    $('#dTags').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-coll]'); if (!b) return;
+      // La lista entera: sin lo que estuviera escrito en el buscador
+      var k = b.dataset.coll; closeDetail(); if (!isDesktop()) setView('map');
+      $('#q').value = ''; S.q = ''; S.lugar = null; $('#btnClear').hidden = true;
+      selectColl(k);
+    });
     $('#dFav').addEventListener('click', function () { if (S.selected) toggleFav(S.selected); });
     $('#dShare').addEventListener('click', shareSelected);
     $('#dMaps').addEventListener('click', function () { medir('maps', { s: S.selected }); });
@@ -1093,7 +1115,7 @@
       onBubble: function (code) { selectProv(code); },
       onMapClick: function () { if (!isDesktop()) closeDetail(); $('#suggest').hidden = true; },
       onUserMove: function () { S.movedByUser = true; hideWelcome(); },
-      onMoveEnd: function () { updatePills(); }
+      onMoveEnd: function () { updatePills(); cambiaCapa(); }
     }).then(function (mode) {
       S.mapReady = true; S.mapMode = mode;
       renderTexts();

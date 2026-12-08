@@ -96,9 +96,10 @@
       el.className = 'mk mk-pt' + (p.prem ? ' prem k-' + p.k : '') + (opts.isFav && opts.isFav(p.id) ? ' fav' : '') + (p.id === selectedId ? ' sel' : '');
       el.innerHTML = '<i>' + (p.k === 'carretera' ? '<svg aria-hidden="true"><use href="#i-car"/></svg>' : forkSvg()) + '</i>';
       el.dataset.id = p.id;
-      el.title = p.name;
+      var lista = p.prem && TB.t ? ' · ' + TB.t('coll.' + p.k) : '';
+      el.title = p.name + lista;
       el.setAttribute('role', 'button');
-      el.setAttribute('aria-label', p.name);
+      el.setAttribute('aria-label', p.name + lista);
       el.addEventListener('click', function (e) { e.stopPropagation(); if (opts.onSelect) opts.onSelect(p.id); });
       m = new maplibregl.Marker({ element: el, anchor: 'center', offset: [0, -20] }).setLngLat(coords);
     }
