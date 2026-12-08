@@ -8,6 +8,16 @@ if [ ! -f "$LIMITE" ]; then
   mkdir -p "$(dirname "$LIMITE")" && printf '[Service]\nTimeoutStartSec=10min\n' > "$LIMITE"
   systemctl daemon-reload 2>/dev/null || true
 fi
+# Las tareas antiguas llamaban al script directamente y fallaban (203/EXEC) cuando git le quitaba el permiso
+# de ejecución. Ahora llaman a bash, así el permiso da igual.
+RECARGAR=""
+for U in actualizar mapa; do
+  F=/etc/systemd/system/tabibite-$U.service
+  if [ -f "$F" ] && grep -q '^ExecStart=/opt/tabibite/scripts/' "$F"; then
+    sed -i 's|^ExecStart=/opt/tabibite/scripts/|ExecStart=/bin/bash /opt/tabibite/scripts/|' "$F"; RECARGAR=1
+  fi
+done
+[ -n "$RECARGAR" ] && { systemctl daemon-reload 2>/dev/null || true; echo "Tareas del servidor arregladas"; }
 timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 fetch -q origin main
 ANTES=$(git rev-parse HEAD)
 DESPUES=$(git rev-parse origin/main)
@@ -26,6 +36,7 @@ done
 # 2) Aplicar y reiniciar solo lo que haya cambiado
 CAMBIOS=$(git diff --name-only "$ANTES" "$DESPUES")
 git reset -q --hard origin/main
+chmod +x scripts/*.sh 2>/dev/null || true
 echo "Actualizado de ${ANTES:0:7} a ${DESPUES:0:7}"
 if echo "$CAMBIOS" | grep -q '^config/tabibite.service'; then
   install -m 644 config/tabibite.service /etc/systemd/system/tabibite.service

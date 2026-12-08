@@ -174,9 +174,9 @@ Persistent=true
 WantedBy=timers.target
 EOF
 }
-tarea actualizar '*:0/10' /opt/tabibite/scripts/actualizar.sh 10min
+tarea actualizar '*:0/10' '/bin/bash /opt/tabibite/scripts/actualizar.sh' 10min
 tarea vigilar    '*:0/15' '/usr/bin/python3 /opt/tabibite/scripts/vigilar.py' 5min
-tarea mapa       '*-*-* 04:30' '/opt/tabibite/scripts/mapa.sh --si-falta' 6h
+tarea mapa       '*-*-* 04:30' '/bin/bash /opt/tabibite/scripts/mapa.sh --si-falta' 6h
 if [ "$PRUEBA" = 1 ]; then
   pkill -f 'servidor/servidor.mjs' 2>/dev/null; sleep 1
   ( set -a; . /etc/tabibite/tabibite.env; set +a
