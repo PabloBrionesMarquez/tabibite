@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="same-origin">
+<title>TabiBite · Métricas</title>
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:"Jakarta";font-weight:400;font-display:swap;src:url(fonts/pjs-400.woff2) format("woff2")}
+@font-face{font-family:"Jakarta";font-weight:600;font-display:swap;src:url(fonts/pjs-600.woff2) format("woff2")}
+@font-face{font-family:"Jakarta";font-weight:700;font-display:swap;src:url(fonts/pjs-700.woff2) format("woff2")}
+@font-face{font-family:"Jakarta";font-weight:800;font-display:swap;src:url(fonts/pjs-800.woff2) format("woff2")}
+@font-face{font-family:"Fraunces";font-weight:800;font-display:swap;src:url(fonts/fraunces-800.woff2) format("woff2")}
+:root{--blue:#365ce2;--blue-50:#eef3ff;--ink:#0b1120;--ink-2:#475569;--ink-3:#64748b;--line:#e2e8f0;--grid:#eef1f5;--bg:#f8fafc;--card:#fff;
+  --font:"Jakarta",system-ui,-apple-system,"Segoe UI",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.45 var(--font);-webkit-font-smoothing:antialiased}
+.wrap{max-width:980px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px 48px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 14px}
+.marca{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)}
+.marca img{width:34px;height:34px}
+.marca b{font:800 21px/1 "Fraunces",Georgia,serif;letter-spacing:-.015em}
+.marca b span{color:var(--blue)}
+.marca small{display:block;font:600 12px/1.2 var(--font);color:var(--ink-3);margin-top:3px}
+.salir{font:600 13px var(--font);color:var(--ink-3);background:none;border:0;cursor:pointer;padding:8px}
+.periodos{display:flex;gap:4px;padding:4px;background:#fff;border:1px solid var(--line);border-radius:999px;overflow-x:auto;scrollbar-width:none;margin-bottom:6px}
+.periodos button{flex:1 0 auto;border:0;background:none;border-radius:999px;padding:9px 14px;font:700 13.5px var(--font);color:var(--ink-2);cursor:pointer;white-space:nowrap}
+.periodos button[aria-pressed="true"]{background:var(--blue);color:#fff}
+.nota{font-size:12.5px;color:var(--ink-3);margin:6px 4px 16px}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px}
+@media (min-width:720px){.kpis{grid-template-columns:repeat(4,1fr)}}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 16px}
+.kpi span{display:block;font:600 12.5px var(--font);color:var(--ink-3)}
+.kpi b{display:block;font:800 30px/1.15 var(--font);letter-spacing:-.02em;margin-top:4px;font-variant-numeric:tabular-nums}
+.kpi small{display:block;font-size:12px;color:var(--ink-3);margin-top:2px}
+.rejilla{display:grid;grid-template-columns:1fr;gap:12px}
+@media (min-width:720px){.rejilla{grid-template-columns:1fr 1fr}.ancha{grid-column:1/-1}}
+.tarjeta{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 16px 14px}
+.tarjeta h2{font:800 15.5px/1.3 var(--font);margin:0 0 2px}
+.tarjeta p.sub{font-size:12.5px;color:var(--ink-3);margin:0 0 12px}
+.vacio{font-size:13.5px;color:var(--ink-3);padding:6px 0}
+/* Columnas por día */
+.columnas{position:relative;height:190px;margin-top:8px;padding-left:34px}
+.columnas .eje{position:absolute;left:0;top:0;bottom:0;width:30px}
+.columnas .eje span{position:absolute;right:0;transform:translateY(-50%);font:600 11px var(--font);color:var(--ink-3);font-variant-numeric:tabular-nums}
+.columnas .area{position:relative;height:100%}
+.columnas .linea{position:absolute;left:0;right:0;height:1px;background:var(--grid)}
+.columnas .cols{position:absolute;inset:0;display:flex;align-items:stretch}
+.columnas .c{flex:1;display:flex;align-items:flex-end;padding:0 1px;cursor:default}
+.columnas .b{width:100%;max-width:38px;margin:0 auto;background:var(--blue);border-radius:4px 4px 0 0}
+.columnas .c.on .b{background:#2747c4}
+.fechas{display:flex;justify-content:space-between;font:600 11px var(--font);color:var(--ink-3);margin:6px 0 0 34px}
+.globo{position:absolute;top:0;pointer-events:none;background:var(--ink);color:#fff;font:600 12.5px/1.35 var(--font);padding:7px 10px;border-radius:10px;white-space:nowrap;transform:translate(-50%,-100%);margin-top:-6px;opacity:0;transition:opacity .1s;z-index:2}
+.globo.ver{opacity:1}
+details{margin-top:10px;font-size:13px}
+details summary{cursor:pointer;color:var(--ink-2);font-weight:600}
+table{width:100%;border-collapse:collapse;margin-top:8px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:5px 6px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:700;color:var(--ink-2)}
+/* Barras horizontales */
+.barras{list-style:none;margin:0;padding:0;display:grid;gap:9px}
+.barras li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;align-items:center}
+.barras .nom{font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.barras .nom small{font-weight:400;color:var(--ink-3)}
+.barras .val{font:700 13px var(--font);color:var(--ink);font-variant-numeric:tabular-nums}
+.barras .val small{font-weight:600;color:var(--ink-3);margin-left:4px}
+.barras .pista{grid-column:1/-1;height:8px;border-radius:0 4px 4px 0;background:transparent}
+.barras .pista i{display:block;height:100%;min-width:3px;background:var(--blue);border-radius:0 4px 4px 0}
+.acciones{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+@media (min-width:560px){.acciones{grid-template-columns:repeat(3,1fr)}}
+.accion{border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.accion span{display:block;font-size:12.5px;color:var(--ink-3);font-weight:600}
+.accion b{font:800 20px/1.2 var(--font);font-variant-numeric:tabular-nums}
+.aviso{background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px;text-align:center;color:var(--ink-2)}
+.aviso h1{font:800 20px var(--font);color:var(--ink);margin:0 0 8px}
+footer{font-size:12px;color:var(--ink-3);text-align:center;margin-top:22px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="marca" href="/"><img src="icons/icon.svg" alt=""><div><b>Tabi<span>Bite</span></b><small>Métricas privadas</small></div></a>
+    <button class="salir" id="salir" type="button" hidden>Olvidar en este dispositivo</button>
+  </header>
+  <main id="panel" aria-live="polite"><div class="aviso">Cargando…</div></main>
+  <footer>Se cuenta sin cookies y sin guardar quién es nadie. Esta página no sale en Google.</footer>
+</div>
+<script src="js/provinces.js"></script>
+<script src="js/metricas.js"></script>
+</body>
+</html>

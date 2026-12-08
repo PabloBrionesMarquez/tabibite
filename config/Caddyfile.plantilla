@@ -50,7 +50,7 @@ __DOMINIO__ {
 		root * /opt/tabibite/web
 		@duradero path /vendor/* /fonts/* /icons/* /mapa/fuentes/* /mapa/sprites/*
 		header @duradero Cache-Control "public, max-age=604800"
-		@fresco path / /index.html /sw.js /manifest.webmanifest /js/* /css/* /mapa/estilo.json
+		@fresco path / /index.html /metricas.html /sw.js /manifest.webmanifest /js/* /css/* /mapa/estilo.json
 		header @fresco Cache-Control "no-cache"
 		file_server
 	}

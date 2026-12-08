@@ -19,6 +19,22 @@
   function saveFavs() { lsSet('tb_favs', Array.from(S.favs)); }
 
   /* ---------- Utilidades ---------- */
+  // Métricas anónimas: sin cookies ni identificadores. Solo «qué pasa» (abrir, ficha, Maps…) para el panel privado de Pablo.
+  function medir(k, d) {
+    if (!TB.Store.remoto || !C.apiUrl) return;
+    try {
+      var q = 'k=' + encodeURIComponent(k);
+      Object.keys(d || {}).forEach(function (x) { if (d[x] != null && d[x] !== '') q += '&' + x + '=' + encodeURIComponent(String(d[x]).slice(0, 90)); });
+      var u = String(C.apiUrl).replace(/\/$/, '') + '/v1/e?' + q;
+      if (navigator.sendBeacon) navigator.sendBeacon(u); else fetch(u, { method: 'POST', keepalive: true }).catch(function () {});
+    } catch (e) { /* nunca molesta */ }
+  }
+  function medirApertura() {
+    var p = new URLSearchParams(location.search), ref = '';
+    try { if (document.referrer) { var h = new URL(document.referrer).hostname; if (h !== location.hostname) ref = h; } } catch (e) { /* sin origen */ }
+    var app = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+    medir('abrir', { m: app ? 'app' : 'web', r: p.get('ref') || p.get('utm_source') || '', o: ref });
+  }
   var toastT;
   function toast(msg) {
     var el = $('#toast'); el.textContent = msg; el.classList.add('on');
@@ -347,7 +363,7 @@
     var card = e.target.closest('.card'); if (!card) return;
     var id = card.dataset.id;
     if (act) {
-      if (act.dataset.act === 'gmaps') return;
+      if (act.dataset.act === 'gmaps') { medir('maps', { s: id }); return; }
       if (act.dataset.act === 'fav') { toggleFav(id); return; }
       if (act.dataset.act === 'map') { if (!isDesktop()) setView('map'); openDetail(id, { fly: true }); return; }
     }
@@ -357,7 +373,7 @@
   /* ---------- Favoritos ---------- */
   function toggleFav(id) {
     var on = !S.favs.has(id);
-    if (on) { S.favs.add(id); if (S.byId[id]) guardarFav(S.byId[id]); } else { S.favs.delete(id); quitarFav(id); }
+    if (on) { S.favs.add(id); if (S.byId[id]) guardarFav(S.byId[id]); medir('favorito', { s: id }); } else { S.favs.delete(id); quitarFav(id); }
     saveFavs();
     toast(t(on ? 'toast.saved' : 'toast.removed'));
     document.querySelectorAll('.card[data-id="' + CSS.escape(id) + '"] .card-fav').forEach(function (b) {
@@ -394,6 +410,7 @@
         if (S.selected === id && !$('#detail').hidden) openDetail(id, { keepScroll: true, refresh: true });
       }, function () { /* se queda la tarjeta */ });
     }
+    if (!o.refresh && !o.keepScroll && S.selected !== id) medir('ficha', { s: id });
     S.selected = id;
     hideWelcome(); $('#nearSheet').hidden = true;
     var photo = $('#dPhoto');
@@ -534,7 +551,7 @@
       return;
     }
     enviandoAviso(true);
-    TB.Store.aviso(a).then(function () { avisoHecho(); }, function (err) {
+    TB.Store.aviso(a).then(function () { avisoHecho(); medir('aviso', { t: a.tipo }); }, function (err) {
       enviandoAviso(false);
       errorAviso(err && err.limite ? t('aviso.limite') : t('aviso.fallo'), C.avisoEmail ? mailtoAviso(a) : '');
     });
@@ -573,6 +590,7 @@
   // En ordenador, o si el sistema no lo permite, enseña nuestra hoja con las opciones.
   function shareSelected() {
     var r = S.byId[S.selected]; if (!r) return;
+    medir('compartir', { s: S.selected });
     var d = shareInfo(r);
     var nativo = !!navigator.share && !enMarco();
     var tactil = window.matchMedia && matchMedia('(pointer: coarse)').matches;
@@ -727,6 +745,7 @@
     navigator.geolocation.getCurrentPosition(function (pos) {
       S.user = { lat: pos.coords.latitude, lng: pos.coords.longitude };
       S.geoState = 'granted'; lsSet('tb_geo', 1);
+      if (!o.auto) medir('cerca');
       $('#btnLocate').classList.add('on');
       TB.Map.showUser(S.user.lat, S.user.lng);
       // Si mientras tanto la persona ya ha elegido algo, no se lo cambiamos
@@ -938,6 +957,9 @@
     $('#dClose').addEventListener('click', closeDetail);
     $('#dFav').addEventListener('click', function () { if (S.selected) toggleFav(S.selected); });
     $('#dShare').addEventListener('click', shareSelected);
+    $('#dMaps').addEventListener('click', function () { medir('maps', { s: S.selected }); });
+    $('#dWeb').addEventListener('click', function () { medir('web', { s: S.selected }); });
+    window.addEventListener('appinstalled', function () { medir('instalar'); });
     $('#dReport').addEventListener('click', function () { var r = S.byId[S.selected]; if (r) abrirAviso('ficha', r); });
     $('#btnSuggest').addEventListener('click', function () { abrirAviso('nuevo'); });
     $('#btnSugerirTop').addEventListener('click', function () { abrirAviso('nuevo'); });
@@ -1037,6 +1059,7 @@
     var dataP = TB.Store.resumen().then(function (sum) {
       S.summary = sum;
       S.source = TB.Store.offline ? 'cache' : TB.Store.remoto ? 'sheet' : 'local';
+      if (!TB.Store.offline) medirApertura();
       computeFacets(); renderWelcome(); renderAbout(); renderTexts();
     }).catch(function (e) {
       if (window.console) console.error(e);

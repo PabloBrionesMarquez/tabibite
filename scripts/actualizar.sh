@@ -18,6 +18,20 @@ for U in actualizar mapa; do
   fi
 done
 [ -n "$RECARGAR" ] && { systemctl daemon-reload 2>/dev/null || true; echo "Tareas del servidor arregladas"; }
+# Métricas (servidores instalados antes de que existieran): clave del panel privado y tarea de cada hora
+ENVF=/etc/tabibite/tabibite.env
+if [ -f scripts/metricas.py ] && [ -f "$ENVF" ] && ! grep -q '^METRICAS_CLAVE=' "$ENVF"; then
+  echo "METRICAS_CLAVE=\"$(head -c 24 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n')\"" >> "$ENVF"
+  chown root:tabibite "$ENVF" 2>/dev/null || true; chmod 640 "$ENVF"
+  systemctl restart tabibite 2>/dev/null && echo "Clave de métricas creada: el portero manda el enlace privado a tu hoja"
+fi
+if [ -f scripts/metricas.py ] && [ ! -f /etc/systemd/system/tabibite-metricas.timer ] && [ -d /etc/systemd/system ]; then
+  printf '[Unit]\nDescription=TabiBite · metricas\n[Service]\nType=oneshot\nTimeoutStartSec=10min\nExecStart=/usr/bin/python3 /opt/tabibite/scripts/metricas.py\n' > /etc/systemd/system/tabibite-metricas.service
+  printf '[Unit]\nDescription=TabiBite · metricas (cada hora)\n[Timer]\nOnCalendar=*:05\nRandomizedDelaySec=60\nPersistent=true\n[Install]\nWantedBy=timers.target\n' > /etc/systemd/system/tabibite-metricas.timer
+  if systemctl daemon-reload 2>/dev/null && systemctl enable -q --now tabibite-metricas.timer 2>/dev/null; then
+    systemctl start --no-block tabibite-metricas.service 2>/dev/null || true; echo "Tarea de métricas creada (cada hora)"
+  fi
+fi
 timeout 120 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 fetch -q origin main
 ANTES=$(git rev-parse HEAD)
 DESPUES=$(git rev-parse origin/main)

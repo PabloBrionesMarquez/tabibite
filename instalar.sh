@@ -60,6 +60,7 @@ HOJA_URL="$HOJA_URL"
 HOJA_CLAVE="$HOJA_CLAVE"
 ORIGENES="https://$DOMINIO,https://www.$DOMINIO"
 TABIBITE_DATOS="/var/lib/tabibite"
+METRICAS_CLAVE="${METRICAS_CLAVE:-$(head -c 24 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n')}"
 FIN
 cat > /etc/tabibite/sitio.conf <<FIN
 DOMINIO="$DOMINIO"
@@ -177,15 +178,16 @@ EOF
 tarea actualizar '*:0/10' '/bin/bash /opt/tabibite/scripts/actualizar.sh' 10min
 tarea vigilar    '*:0/15' '/usr/bin/python3 /opt/tabibite/scripts/vigilar.py' 5min
 tarea mapa       '*-*-* 04:30' '/bin/bash /opt/tabibite/scripts/mapa.sh --si-falta' 6h
+tarea metricas   '*:05' '/usr/bin/python3 /opt/tabibite/scripts/metricas.py' 10min
 if [ "$PRUEBA" = 1 ]; then
   pkill -f 'servidor/servidor.mjs' 2>/dev/null; sleep 1
   ( set -a; . /etc/tabibite/tabibite.env; set +a
-    runuser -u tabibite -- env HOJA_URL="$HOJA_URL" HOJA_CLAVE="$HOJA_CLAVE" ORIGENES="$ORIGENES" TABIBITE_DATOS=/var/lib/tabibite \
+    runuser -u tabibite -- env HOJA_URL="$HOJA_URL" HOJA_CLAVE="$HOJA_CLAVE" ORIGENES="$ORIGENES" TABIBITE_DATOS=/var/lib/tabibite METRICAS_CLAVE="${METRICAS_CLAVE:-}" \
       nohup node /opt/tabibite/servidor/servidor.mjs >> /var/log/tabibite-prueba.log 2>&1 & )
   sleep 2; pgrep -f 'servidor/servidor.mjs' >/dev/null && ok "Portero en marcha (modo prueba)" || parar "El portero no arranca"
 else
   systemctl daemon-reload
-  systemctl enable -q --now tabibite tabibite-actualizar.timer tabibite-vigilar.timer tabibite-mapa.timer
+  systemctl enable -q --now tabibite tabibite-actualizar.timer tabibite-vigilar.timer tabibite-mapa.timer tabibite-metricas.timer
   systemctl restart tabibite
   sleep 2
   systemctl is-active -q tabibite && ok "Portero en marcha (se reinicia solo si se para)" || parar "El portero no arranca: $(journalctl -u tabibite -n 5 --no-pager)"
