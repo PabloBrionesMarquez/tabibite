@@ -684,7 +684,7 @@ async function cargarHoja(env) {
 async function copiar(env) {
   const meta = await env.LISTA.get('meta', 'json');
   const txt = await pedirHoja(env, meta && meta.gen);
-  if (txt === 'IGUAL') return { estado: 'igual' };
+  if (txt === 'IGUAL') { await env.LISTA.put('comprobada', new Date().toISOString()); return { estado: 'igual' }; }
   const res = resumenDe(txt);
   if (!res || !res.gen || !(res.total >= 0)) throw new Error('La lista de la hoja no tiene resumen');
   const minimo = Math.max(+env.MINIMO || 100, meta && meta.total ? Math.ceil(meta.total / 2) : 0);
@@ -694,6 +694,7 @@ async function copiar(env) {
   }
   await env.LISTA.put('lista', txt);
   await env.LISTA.put('meta', JSON.stringify({ gen: res.gen, total: res.total, t: new Date().toISOString() }));
+  await env.LISTA.put('comprobada', new Date().toISOString());
   if (await env.LISTA.get('alerta')) await env.LISTA.delete('alerta');
   return { estado: 'copiada', sitios: res.total, txt };
 }
@@ -735,7 +736,12 @@ async function estado(env) {
   try {
     if (env.LISTA) {
       const meta = await env.LISTA.get('meta', 'json');
-      o.ultimaCopia = meta ? meta.t : null; o.sitios = meta ? meta.total : null;
+      const comprobada = await env.LISTA.get('comprobada');
+      // «ultimaCopia» es la última vez que el servidor habló bien con la hoja (aunque no hubiera cambios): es lo que vigila la hoja
+      o.ultimaCopia = comprobada || (meta ? meta.t : null); o.ultimoCambio = meta ? meta.t : null; o.sitios = meta ? meta.total : null;
+      const fc = await env.LISTA.get('fallo_copia', 'json'); if (fc && (!comprobada || fc.t > comprobada)) o.falloCopia = fc;
+      const ao = await env.LISTA.get('aviso_ok', 'json'), af = await env.LISTA.get('aviso_fallo', 'json');
+      if (ao || af) o.avisos = { ultimoBueno: ao ? ao.t : null, ultimoFallo: af ? af.t : null, motivo: af && (!ao || af.t > ao.t) ? af.motivo : undefined };
       const alerta = await env.LISTA.get('alerta', 'json');
       if (alerta) o.alerta = 'La última versión de la hoja tenía ' + alerta.sitios + ' sitios (antes ' + alerta.antes + ') y no se ha publicado. Revisa la hoja.';
     } else {
@@ -771,9 +777,25 @@ const error = (msg, estado, origen, extra) => respuesta(JSON.stringify({ error: 
 
 function lista(v) { return String(v || '').split('|').map(s => s.trim()).filter(Boolean); }
 
+// Motivo corto de un fallo, para /estado: sin la clave, sin emails y sin HTML
+function motivoError(e) {
+  const causa = e && e.cause && (e.cause.code || e.cause.message);
+  return String((e && e.message) || e).concat(causa ? ' (' + causa + ')' : '')
+    .replace(/clave=[^&\s]*/g, 'clave=…').replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '(email)').slice(0, 160);
+}
+function textoDeHoja(txt) {
+  const t = String(txt || '').replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const m = t.match(/[A-Za-z]*(Error|Exception|Excepción)[^.]{0,120}/);
+  return (m ? m[0] : t).slice(0, 120);
+}
+async function apuntarAviso(env, ok, motivo) {
+  if (!env.LISTA) return;
+  try { await env.LISTA.put(ok ? 'aviso_ok' : 'aviso_fallo', JSON.stringify(ok ? { t: new Date().toISOString() } : { t: new Date().toISOString(), motivo: String(motivo).replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '(email)').slice(0, 160) })); } catch (e) {}
+}
+
 // Aviso desde el formulario de la web: se comprueba, se limita por visitante y se pasa a la hoja
 async function recibirAviso(request, env, origen, valido) {
-  if (!valido) return error('origen', 403, '');
+  if (!valido) { await apuntarAviso(env, false, 'origen no permitido: ' + (origen || '(vacío)').slice(0, 60)); return error('origen', 403, ''); }
   const sinCache = { 'Cache-Control': 'no-store' };
   const ip = request.headers.get('CF-Connecting-IP') || 'local';
   const espera = dentroDelLimite(ip, 'aviso', +env.LIM_AVISOS || 8);
@@ -783,17 +805,18 @@ async function recibirAviso(request, env, origen, valido) {
     const txt = await request.text();
     if (txt.length > 8000) throw new Error('grande');
     datos = JSON.parse(txt);
-  } catch (e) { return error('aviso', 400, origen, sinCache); }
+  } catch (e) { await apuntarAviso(env, false, 'formato'); return error('aviso', 400, origen, sinCache); }
   // Casilla trampa: solo la rellenan los robots. Se les dice que sí y no se guarda nada.
   if (datos && datos.web2) return respuesta('{"ok":true}', 200, origen, sinCache);
   const aviso = TB.Datos.limpiarAviso(datos);
-  if (!aviso) return error('aviso', 400, origen, sinCache);
+  if (!aviso) { await apuntarAviso(env, false, 'aviso no válido (tipo ' + String(datos && datos.tipo).slice(0, 12) + ')'); return error('aviso', 400, origen, sinCache); }
   try {
     const r = await fetch(env.HOJA_URL, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ clave: env.HOJA_CLAVE || '', aviso: aviso }) });
     const txt = await r.text();
-    if (!r.ok || txt.indexOf('"ok":true') < 0) throw new Error('hoja: ' + txt.slice(0, 60));
-  } catch (e) { return error('hoja', 503, origen, sinCache); }
+    if (!r.ok || txt.indexOf('"ok":true') < 0) throw new Error('la hoja respondió ' + r.status + ': ' + textoDeHoja(txt));
+  } catch (e) { console.error('aviso:', motivoError(e)); await apuntarAviso(env, false, motivoError(e)); return error('hoja', 503, origen, sinCache); }
+  await apuntarAviso(env, true);
   return respuesta('{"ok":true}', 200, origen, sinCache);
 }
 
@@ -867,6 +890,9 @@ export default {
   // Tarea programada (cada 10 minutos): copia la hoja en el almacén LISTA
   async scheduled(event, env, ctx) {
     if (!env.LISTA) return;
-    ctx.waitUntil(copiar(env).then(r => console.log('copia:', r.estado, r.sitios || ''), e => console.log('copia: error', e.message)));
+    ctx.waitUntil(copiar(env).then(r => console.log('copia:', r.estado, r.sitios || ''), e => {
+      console.log('copia: error', motivoError(e));
+      return env.LISTA.put('fallo_copia', JSON.stringify({ t: new Date().toISOString(), motivo: motivoError(e) })).catch(() => {});
+    }));
   }
 };
