@@ -633,8 +633,9 @@ var window = globalThis;
     var s = function (v, n) { return String(v == null ? '' : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim().slice(0, n); };
     var o = { tipo: s(a.tipo, 12), id: s(a.id, 90), nombre: s(a.nombre, 120), localidad: s(a.localidad, 80), provincia: s(a.provincia, 60),
       enlace: s(a.enlace, 300), mensaje: s(a.mensaje, 1500), contacto: s(a.contacto, 120), idioma: s(a.idioma, 5), dispositivo: s(a.dispositivo, 80) };
-    if (o.tipo === 'opinion') {   // opinión sobre la web: valoración y/o comentario
-      o.nombre = VALORACIONES[o.nombre] || (o.nombre ? '' : 'Sin valoración');
+    if (o.tipo === 'opinion') {   // opinión sobre la web: valoración y/o comentario (acepta la clave o el texto ya traducido)
+      var yaTraducida = o.nombre === 'Sin valoración' || Object.keys(VALORACIONES).some(function (k) { return VALORACIONES[k] === o.nombre; });
+      o.nombre = VALORACIONES[o.nombre] || (yaTraducida ? o.nombre : (o.nombre ? '' : 'Sin valoración'));
       if (!o.nombre || (o.nombre === 'Sin valoración' && o.mensaje.length < 4)) return null;
     }
     if (!Object.prototype.hasOwnProperty.call(TIPOS_AVISO, o.tipo) || !o.nombre) return null;
@@ -812,7 +813,7 @@ async function recibirAviso(request, env, origen, valido) {
   if (!aviso) { await apuntarAviso(env, false, 'aviso no válido (tipo ' + String(datos && datos.tipo).slice(0, 12) + ')'); return error('aviso', 400, origen, sinCache); }
   try {
     const r = await fetch(env.HOJA_URL, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ clave: env.HOJA_CLAVE || '', aviso: aviso }) });
+      body: JSON.stringify({ clave: env.HOJA_CLAVE || '', aviso: aviso.tipo === 'opinion' ? Object.assign({}, aviso, { nombre: String(datos.nombre || '').trim().slice(0, 40) }) : aviso }) });
     const txt = await r.text();
     if (!r.ok || txt.indexOf('"ok":true') < 0) throw new Error('la hoja respondió ' + r.status + ': ' + textoDeHoja(txt));
   } catch (e) { console.error('aviso:', motivoError(e)); await apuntarAviso(env, false, motivoError(e)); return error('hoja', 503, origen, sinCache); }
