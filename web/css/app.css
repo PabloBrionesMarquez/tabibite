@@ -27,6 +27,8 @@ TYPE    Plus Jakarta Sans (autoalojada). LAYOUT móvil: mapa a pantalla completa
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--font);-webkit-font-smoothing:antialiased;overflow:hidden;-webkit-tap-highlight-color:transparent}
 button,input,select{font:inherit;color:inherit}
+/* Con dos dedos o doble toque se agranda el mapa, nunca la página entera (en el iPhone dejaba la cabecera fuera de la pantalla) */
+html{touch-action:pan-x pan-y}
 button{cursor:pointer;background:none;border:0;padding:0}
 a{color:var(--blue)}
 svg{width:20px;height:20px;flex:none}

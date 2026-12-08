@@ -1067,6 +1067,11 @@
     return { top: (cb() || 166) + 20, bottom: Math.max(bottom, 60), left: 44, right: 44 };
   }
   function start() {
+    // Safari (iPhone) agranda la página entera si el gesto de dos dedos empieza fuera del mapa: se impide.
+    // El mapa sigue haciendo zoom con sus propios eventos táctiles.
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (ev) {
+      document.addEventListener(ev, function (e) { e.preventDefault(); }, { passive: false });
+    });
     var tip = $('#btnTip');
     if (C.tipUrl) {
       tip.href = C.tipUrl; tip.hidden = false;
