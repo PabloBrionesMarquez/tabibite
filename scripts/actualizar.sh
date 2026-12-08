@@ -35,6 +35,9 @@ if echo "$CAMBIOS" | grep -qE '^(servidor/|config/tabibite.service)'; then
   systemctl restart tabibite
   echo "Portero reiniciado"
 fi
+if echo "$CAMBIOS" | grep -q '^mapa/zona.geojson'; then
+  systemctl start --no-block tabibite-mapa.service && echo "Zona del mapa nueva: el mapa se vuelve a descargar"
+fi
 if echo "$CAMBIOS" | grep -q '^config/Caddyfile.plantilla'; then
   . /etc/tabibite/sitio.conf
   sed -e "s|__DOMINIO__|$DOMINIO|g" -e "s|__CORREO__|$CORREO|g" -e "s|__OTROS__|${REDIRIGIR:-}|g" config/Caddyfile.plantilla > /etc/caddy/Caddyfile.nuevo

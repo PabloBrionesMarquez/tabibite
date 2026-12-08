@@ -11,13 +11,16 @@ PMTILES_RESERVA=1.31.2
 mkdir -p "$DIR"
 
 valido() { [ -f "$1" ] && [ "$(head -c 7 "$1")" = "PMTiles" ] && [ "$(stat -c %s "$1")" -gt 50000000 ]; }
+# Huella de la zona: si la zona cambia (por ejemplo, se añade mar), el mapa se vuelve a descargar
+HUELLA="$DIR/zona.huella"
+huella() { sha256sum "$ZONA" | cut -c1-16; }
 
-if [ "${1:-}" = "--si-falta" ] && valido "$ARCH"; then exit 0; fi
+if [ "${1:-}" = "--si-falta" ] && valido "$ARCH" && [ "$(cat "$HUELLA" 2>/dev/null)" = "$(huella)" ]; then exit 0; fi
 
 # Solo para probar el instalador sin internet: usa un mapa local en vez de descargarlo
 if [ -n "${TABIBITE_MAPA_LOCAL:-}" ]; then
   install -m 644 "$TABIBITE_MAPA_LOCAL" "$ARCH"; chown tabibite:tabibite "$ARCH" 2>/dev/null || true
-  echo "prueba" > "$DIR/version"; echo "Mapa de prueba copiado"; exit 0
+  echo "prueba" > "$DIR/version"; huella > "$HUELLA"; echo "Mapa de prueba copiado"; exit 0
 fi
 
 # 1) Programa pmtiles (de GitHub, versión más reciente; si no se puede saber, una conocida)
@@ -56,4 +59,5 @@ chown tabibite:tabibite "$NUEVO" 2>/dev/null || true
 chmod 644 "$NUEVO"
 mv -f "$NUEVO" "$ARCH"
 echo "$BUILD" > "$DIR/version"
+huella > "$HUELLA"
 echo "Mapa listo: $(du -h "$ARCH" | cut -f1), datos del $BUILD"
