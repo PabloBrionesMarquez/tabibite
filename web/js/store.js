@@ -47,11 +47,17 @@
     lsSet(LS + 'pl', lista);
   }
 
+  var cercas = {};
+  function convCerca(r) {
+    var o = { lugar: r.lugar || null, cerca: null };
+    if (r.cerca) o.cerca = { total: r.cerca.total, radio: r.cerca.radio, items: r.cerca.items.map(function (x) { return { r: TB.Datos.hidratar(x, true), d: x.dl }; }) };
+    return o;
+  }
   function qs(p) {
     var o = [];
     var add = function (k, v) { if (v !== '' && v != null && v !== false && !(Array.isArray(v) && !v.length)) o.push(k + '=' + encodeURIComponent(Array.isArray(v) ? v.join('|') : v === true ? '1' : v)); };
     add('q', p.q); add('cats', p.cats); add('precios', p.precios); add('probados', p.probados); add('nuevos', p.nuevos);
-    add('dias', p.dias); add('coll', p.coll); add('prov', p.prov); add('orden', p.orden); add('n', p.n);
+    add('dias', p.dias); add('coll', p.coll); add('prov', p.prov); add('orden', p.orden); add('n', p.n); add('cerca', p.cerca);
     // La ubicación viaja redondeada (unos 100 m) y el portero no la guarda
     if (p.lat != null && p.lng != null) { add('lat', (+p.lat).toFixed(3)); add('lng', (+p.lng).toFixed(3)); }
     return o.join('&');
@@ -98,9 +104,17 @@
     },
     cargada: function (code) { return !!provs[code]; },
     buscar: function (params) {
-      var conv = function (r) { return { total: r.total, items: r.items.map(function (o) { return TB.Datos.hidratar(o, true); }) }; };
+      var conv = function (r) { var o = convCerca(r); o.total = r.total; o.items = r.items.map(function (x) { return TB.Datos.hidratar(x, true); }); return o; };
       if (!remoto) return motorLocal().then(function (m) { return conv(m.buscar(params)); });
       return pedir('/v1/buscar?' + qs(params)).then(conv);
+    },
+    // Si lo buscado es un pueblo o una ciudad: { lugar, cerca: { total, radio, items: [{ r, d }] } } (d: km desde el lugar)
+    cerca: function (params) {
+      var k = qs(params);
+      if (cercas[k]) return cercas[k];
+      var p = !remoto ? motorLocal().then(function (m) { return convCerca(m.cercaDe(params)); }) : pedir('/v1/cerca?' + k).then(convCerca);
+      cercas[k] = p; p.catch(function () { delete cercas[k]; });
+      return p;
     },
     sitio: function (id) {
       for (var code in provs) for (var i = 0; i < provs[code].length; i++) if (provs[code][i].id === id) return Promise.resolve(provs[code][i]);

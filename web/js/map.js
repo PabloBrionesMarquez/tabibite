@@ -197,6 +197,19 @@
     userMarker.setLngLat([lng, lat]).addTo(map);
   }
 
+  // Pueblo o ciudad buscado (cuando se enseñan los sitios de alrededor): una etiqueta con su nombre, sin tapar los clics
+  var placeMarker = null;
+  function showPlace(p) {
+    if (placeMarker) { placeMarker.remove(); placeMarker = null; }
+    if (!map || !p || p.lat == null) return;
+    var el = document.createElement('div'); el.className = 'mk-lugar'; el.setAttribute('aria-hidden', 'true');
+    // El punto en el pueblo y el nombre debajo: un sitio en el mismo punto (su chincheta va hacia arriba) no lo tapa
+    var tx = document.createElement('span'); tx.textContent = p.nombre; el.appendChild(document.createElement('i')); el.appendChild(tx);
+    placeMarker = new maplibregl.Marker({ element: el, anchor: 'top', offset: [0, -6] }).setLngLat([p.lng, p.lat]).addTo(map);
+    // Detrás de las chinchetas de los sitios (lo importante son ellos)
+    var cont = el.parentNode; if (cont && cont.firstChild && cont.firstChild !== el) cont.insertBefore(el, cont.firstChild.nextSibling);
+  }
+
   function init(o) {
     opts = o || {};
     if (!window.maplibregl) return Promise.reject(new Error('MapLibre no cargó'));
@@ -236,7 +249,7 @@
   }
 
   TB.Map = {
-    init: init, setData: setData, setBubbles: setBubbles, select: select, fitBbox: fitBbox, flyTo: flyTo, showUser: showUser, refreshFavs: refreshFavs,
+    init: init, setData: setData, setBubbles: setBubbles, select: select, fitBbox: fitBbox, flyTo: flyTo, showUser: showUser, showPlace: showPlace, refreshFavs: refreshFavs,
     resize: function () { if (map) map.resize(); },
     getBounds: function () { if (!map) return null; var b = map.getBounds(); return [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]; },
     getZoom: function () { return map ? map.getZoom() : 0; },

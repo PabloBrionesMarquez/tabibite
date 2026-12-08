@@ -146,6 +146,8 @@ if (process.argv.includes('--copiar-una-vez')) {
   const parar = () => { parando = true; for (const w of Object.values(cluster.workers)) w.kill('SIGTERM'); setTimeout(() => process.exit(0), 3000).unref(); };
   process.on('SIGTERM', parar); process.on('SIGINT', parar);
 } else {
+  // Pueblos y ciudades (GeoNames, CC BY 4.0) para «Cerca de…»: si faltara el archivo, la web sigue igual sin esa parte
+  fs.readFile(new URL('./lugares.tsv', import.meta.url), 'utf8').then(t => portero.cargarLugares(t), e => console.error('lugares:', e.message));
   servidor.listen(PUERTO, '127.0.0.1', () => { if (PROCESOS === 1) console.log('TabiBite escuchando en 127.0.0.1:' + PUERTO); });
   if (PROCESOS === 1) { copiar(); setInterval(copiar, 10 * 60 * 1000); setTimeout(enviarEnlaceMetricas, 20000); }
   const parar = () => servidor.close(() => process.exit(0));

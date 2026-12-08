@@ -172,25 +172,34 @@
     for (var j = 0; j < lista.length; j++) if (lista[j].id === id) return lista[j];
     return null;
   };
-  // p: { q, cats:[], precios:[], probados, nuevos, diasNuevo, coll, prov, lat, lng, orden: rel|near|az|new, n, dia }
+  // Filtros de la búsqueda (lista, provincia, precio, probados, nuevos, cocinas) sobre los campos cortos
+  function filtro(p) {
+    var cats = p.cats || [], precios = (p.precios || []).map(Number);
+    var hoy = Math.floor(Date.now() / 864e5), diasNuevo = p.diasNuevo || 45;
+    return function (r) {
+      if (p.coll && r[9] !== p.coll) return false;
+      if (p.prov && r[1] !== p.prov) return false;
+      if (precios.length && precios.indexOf(+r[4]) < 0) return false;
+      if (p.probados && r[5] !== '1') return false;
+      if (p.nuevos && !(+r[6] && hoy - +r[6] <= diasNuevo)) return false;
+      if (cats.length) { var rc = r[10].split('|'); for (var c = 0; c < cats.length; c++) if (rc.indexOf(cats[c]) >= 0) return true; return false; }
+      return true;
+    };
+  }
+  // p: { q, cats:[], precios:[], probados, nuevos, diasNuevo, coll, prov, lat, lng, orden: rel|near|az|new, n, dia, cerca }
+  // Con p.cerca, si lo buscado es un pueblo o una ciudad, añade { lugar, cerca } (ver cercaDe).
   Motor.prototype.buscar = function (p) {
     p = p || {};
     var C = this._c(), self = this, tokens = TB.norm(p.q).split(' ').filter(Boolean), qn = TB.norm(p.q);
-    var L = tokens.length ? this._l() : null;
-    var cats = p.cats || [], precios = (p.precios || []).map(Number);
+    var L = tokens.length ? this._l() : null, pasa = filtro(p);
     var conPos = p.lat !== '' && p.lng !== '' && p.lat != null && p.lng != null && isFinite(p.lat) && isFinite(p.lng);
-    var hoy = Math.floor(Date.now() / 864e5), diasNuevo = p.diasNuevo || 45, dn = diaNum(p.dia);
+    var dn = diaNum(p.dia);
     var orden = p.orden === 'near' && !conPos ? 'rel' : (p.orden || 'rel');
     var la = +p.lat, ln = +p.lng, cosLat = Math.cos(la * Math.PI / 180);
     var hits = [];
     for (var i = 0; i < C.length; i++) {
       var r = C[i], s = 0, nm = null;
-      if (p.coll && r[9] !== p.coll) continue;
-      if (p.prov && r[1] !== p.prov) continue;
-      if (precios.length && precios.indexOf(+r[4]) < 0) continue;
-      if (p.probados && r[5] !== '1') continue;
-      if (p.nuevos && !(+r[6] && hoy - +r[6] <= diasNuevo)) continue;
-      if (cats.length) { var rc = r[10].split('|'), ok = false; for (var c = 0; c < cats.length; c++) if (rc.indexOf(cats[c]) >= 0) { ok = true; break; } if (!ok) continue; }
+      if (!pasa(r)) continue;
       if (tokens.length) {
         var line = L[i], bien = true;
         for (var t0 = 0; t0 < tokens.length; t0++) if (line.indexOf(tokens[t0]) < 0) { bien = false; break; }
@@ -222,7 +231,7 @@
     }[orden];
     hits.sort(cmp);
     var n = Math.min(Math.max(1, (p.n | 0) || MAX), MAX);
-    return {
+    var res = {
       total: hits.length,
       items: hits.slice(0, n).map(function (h) {
         var o = JSON.parse(self._f(h.i)[2]);
@@ -230,6 +239,164 @@
         return o;
       })
     };
+    // Si ya hay una página entera de resultados, no hacen falta los de alrededor (pero sí saber si era un lugar)
+    if (p.cerca && tokens.length) { var c = this.cercaDe(p, hits.length >= MAX); if (c.lugar) { res.lugar = c.lugar; if (c.cerca) res.cerca = c.cerca; } }
+    return res;
+  };
+
+  /* ---------- «Cerca de…»: si lo buscado es un pueblo o una ciudad, los sitios de alrededor ---------- */
+  // Listado de lugares (GeoNames, CC BY 4.0) que carga el servidor. Una línea por lugar:
+  // nombre|otros nombres <tab> lat <tab> lng <tab> habitantes <tab> país <tab> «b» si es un barrio.
+  var LUGARES = null, RADIO = 50, CERCA_N = 20, APOYO = 15;
+  function cargarLugares(texto) {
+    var E = [], porPalabra = {};
+    String(texto || '').split('\n').forEach(function (l) {
+      var p = l.split('\t'); if (p.length < 5 || !isFinite(+p[1]) || !isFinite(+p[2])) return;
+      var nombres = p[0].split('|'), claves = nombres.map(TB.norm), i = E.length, vistas = {};
+      E.push({ n: nombres, k: claves, lat: +p[1], lng: +p[2], pop: +p[3] || 0, cc: p[4], b: p[5] === 'b' });
+      claves.forEach(function (k) { var w = k.split(' ')[0]; if (w && !vistas[w]) { vistas[w] = 1; (porPalabra[w] = porPalabra[w] || []).push(i); } });
+    });
+    LUGARES = E.length ? { E: E, w: porPalabra } : null;
+    return E.length;
+  }
+  function mediana(a) { a = a.slice().sort(function (x, y) { return x - y; }); return a[a.length >> 1]; }
+  var MENORES = { de: 1, del: 1, la: 1, las: 1, el: 1, los: 1, y: 1, i: 1, di: 1, da: 1, do: 1, dos: 1, das: 1, e: 1, en: 1, al: 1, sul: 1 };
+  function titulo(q) {
+    return String(q).trim().replace(/\s+/g, ' ').split(' ').map(function (w, i) {
+      return i && MENORES[w.toLowerCase()] ? w.toLowerCase() : w.charAt(0).toUpperCase() + w.slice(1);
+    }).join(' ');
+  }
+  // Sitios en los que aparecen todas las palabras (sin otros filtros)
+  Motor.prototype._textoHits = function (tokens) {
+    var L = this._l(), out = [];
+    for (var i = 0; i < L.length; i++) {
+      var line = L[i], ok = true;
+      for (var t = 0; t < tokens.length; t++) if (line.indexOf(tokens[t]) < 0) { ok = false; break; }
+      if (ok) out.push(i);
+    }
+    return out;
+  };
+  // Dónde está un sitio en palabras: [pueblo, zona, provincia y otros nombres (Nápoles, Toscana…), dirección].
+  // La dirección cuenta menos: «Calle Ibiza» está en Madrid, pero «Ctra. de Trebujena» ayuda si no hay nada más.
+  Motor.prototype._lugarTxt = function (i) {
+    var lt = this._lt = this._lt || [];
+    if (lt[i] == null) {
+      var o = {}; try { o = JSON.parse(this._f(i)[2]); } catch (e) { /* tarjeta rota */ }
+      var f = o.id ? this.sitio(o.id) : null;
+      lt[i] = [' ' + TB.norm([o.localidad, o.zona, o.provincia, TB.aliasBusqueda ? TB.aliasBusqueda(o) : ''].join(' ')) + ' ', ' ' + TB.norm(f && f.direccion) + ' '];
+    }
+    return lt[i];
+  };
+  // Localidades de la lista con su centro (mediana de sus sitios), por primera palabra
+  Motor.prototype._grupos = function () {
+    if (this.grupos) return this.grupos;
+    var C = this._c(), g = {}, out = {};
+    for (var i = 0; i < C.length; i++) {
+      if (C[i][2] === '') continue;
+      var o; try { o = JSON.parse(this._f(i)[2]); } catch (e) { continue; }
+      var k = TB.norm(o.localidad); if (k.length < 3 || /\d/.test(k)) continue;
+      var key = k + '|' + C[i][1] + '|' + C[i][9], x = g[key] = g[key] || { k: k, lat: [], lng: [], nombres: {} };
+      x.lat.push(+C[i][2]); x.lng.push(+C[i][3]); x.nombres[o.localidad] = (x.nombres[o.localidad] || 0) + 1;
+    }
+    Object.keys(g).forEach(function (key) {
+      var x = g[key], w = x.k.split(' ')[0];
+      var nombre = Object.keys(x.nombres).sort(function (a, b) { return x.nombres[b] - x.nombres[a]; })[0];
+      (out[w] = out[w] || []).push({ k: x.k, nombre: nombre, n: x.lat.length, lat: mediana(x.lat), lng: mediana(x.lng) });
+    });
+    return (this.grupos = out);
+  };
+  // ¿Es «q» un pueblo, una ciudad o una zona? Devuelve { nombre, lat, lng }, { nombre } si es una zona amplia
+  // (Toscana, Asturias) o null si no es un lugar (un plato, un tipo de sitio, un nombre…).
+  //  - Si la palabra aparece en la lista como pueblo, zona, provincia o dirección, gana el candidato con más de esos
+  //    sitios a menos de 15 km (así «Comillas» es la de Cantabria y no el barrio de Madrid).
+  //  - Si aparece pero nunca como lugar («estrella», «callos»), no es un lugar.
+  //  - Si no aparece, se busca en el listado de pueblos (exacto antes que «empieza por»), con algún sitio a menos de 50 km.
+  Motor.prototype.lugar = function (q, texto) {
+    var n = TB.norm(q);
+    if (n.length < 3 || /\d/.test(n)) return null;
+    var C = this._c(), self = this, w = n.split(' ')[0], apoyo = [], porDir = [], cands = [], nn = ' ' + n + ' ';
+    // Solo cuentan los sitios con la palabra entera («la linea» no es «Alinea» ni «Ciudad Lineal»)
+    texto = (texto || this._textoHits(n.split(' '))).filter(function (i) {
+      var l = self._l()[i], c2 = l.indexOf(CAMPO, l.indexOf(CAMPO) + 1);
+      return (' ' + l.slice(0, c2).replace(CAMPO, ' ') + ' ').indexOf(nn) >= 0;
+    });
+    texto.forEach(function (i) {
+      if (C[i][2] === '') return;
+      var lt = self._lugarTxt(i);
+      if (lt[0].indexOf(nn) >= 0) apoyo.push(i); else if (lt[1].indexOf(nn) >= 0) porDir.push(i);
+    });
+    if (!apoyo.length) apoyo = porDir;
+    var cmp = function (k) { return k === n ? 2 : k.indexOf(n + ' ') === 0 ? 1 : 0; };
+    (this._grupos()[w] || []).forEach(function (g) {
+      var m = cmp(g.k); if (m) cands.push({ nombre: g.nombre, lat: g.lat, lng: g.lng, m: m, peso: g.n * 1e6, lista: 1 });
+    });
+    var tildes = function (s) { return (s.match(/[^\x00-\x7f]/g) || []).length; };
+    if (LUGARES) (LUGARES.w[w] || []).forEach(function (ix) {
+      var e = LUGARES.E[ix], m = 0, nom = '';
+      e.k.forEach(function (k, j) {
+        var x = cmp(k);
+        // Entre los nombres iguales, el que lleva tildes («Nápoles» mejor que «Napoles»)
+        if (x > m || (x === 2 && m === 2 && tildes(e.n[j]) > tildes(nom))) { m = x; nom = x === 2 ? e.n[j] : e.n[0]; }
+      });
+      // Un nombre corto del pueblo («La Linea», «Jerez»): mejor el nombre entero («La Línea de la Concepción»)
+      if (m === 2 && e.k[0] !== n && e.k[0].indexOf(n + ' ') === 0) nom = e.n[0];
+      if (m) cands.push({ nombre: nom, lat: e.lat, lng: e.lng, m: m, peso: e.pop * (e.b ? 0.1 : 1) * (e.cc === 'ES' ? 1 : 0.5) });
+    });
+    var sale = function (c, nombre) {
+      nombre = nombre || c.nombre;
+      // «Donostia / San Sebastián» → lo que se ha escrito; y si se ha escrito con tildes que el listado no tiene, con tildes
+      if (nombre.indexOf(' / ') > 0 || (TB.norm(nombre) === n && tildes(q) > tildes(nombre))) nombre = titulo(q);
+      return { nombre: nombre, lat: Math.round(c.lat * 1e4) / 1e4, lng: Math.round(c.lng * 1e4) / 1e4 };
+    };
+    if (apoyo.length) {
+      cands.forEach(function (c) { c.s = 0; apoyo.forEach(function (i) { if (km(c.lat, c.lng, +C[i][2], +C[i][3]) <= APOYO) c.s++; }); });
+      var maxS = cands.reduce(function (a, c) { return Math.max(a, c.s); }, 0);
+      if (maxS && maxS >= apoyo.length * 0.2) {
+        // Entre los que tienen casi el mismo apoyo, el nombre exacto y, después, el más grande (la localidad de la lista gana)
+        var best = cands.filter(function (c) { return c.s >= maxS * 0.85; }).sort(function (a, b) { return b.m - a.m || b.peso - a.peso || b.s - a.s; })[0];
+        // Si en la lista hay una localidad que se llama así a menos de 5 km, su nombre («Jerez» → Jerez de la Frontera)
+        var lg = cands.filter(function (c) { return c.lista && km(c.lat, c.lng, best.lat, best.lng) <= 5; }).sort(function (a, b) { return b.peso - a.peso; })[0];
+        // Si buena parte de los sitios quedan lejos, es una zona amplia (Asturias): sin centro ni «cerca de»
+        return best.s >= apoyo.length * 0.6 ? sale(best, lg && lg.nombre) : { nombre: titulo(q) };
+      }
+      // Un lugar de la lista que no es un pueblo del listado (Toscana, Costa Amalfitana): solo si es lo normal al buscarlo
+      var conPos = texto.filter(function (i) { return C[i][2] !== ''; }).length;
+      if (apoyo.length < conPos * 0.5) return null;
+      var mla = mediana(apoyo.map(function (i) { return +C[i][2]; })), mln = mediana(apoyo.map(function (i) { return +C[i][3]; }));
+      var juntos = apoyo.filter(function (i) { return km(mla, mln, +C[i][2], +C[i][3]) <= 25; }).length;
+      return juntos >= apoyo.length * 0.8 ? sale({ nombre: titulo(q), lat: mla, lng: mln }) : { nombre: titulo(q) };
+    }
+    if (texto.length) return null;
+    cands = cands.filter(function (c) { return !c.lista && (c.m === 2 || c.peso >= 1000); });
+    cands.sort(function (a, b) { return b.m - a.m || b.peso - a.peso; });
+    for (var j = 0; j < cands.length && j < 6; j++) {
+      for (var i = 0; i < C.length; i++) if (C[i][2] !== '' && km(cands[j].lat, cands[j].lng, +C[i][2], +C[i][3]) <= RADIO) return sale(cands[j]);
+    }
+    return null;
+  };
+  // Los sitios más cercanos a un lugar (hasta 50 km), con los mismos filtros salvo la provincia, sin los de «excluir»
+  Motor.prototype.cerca = function (p, lugar, excluir) {
+    var C = this._c(), self = this, pasa = filtro(Object.assign({}, p, { prov: '' })), hits = [];
+    for (var i = 0; i < C.length; i++) {
+      var r = C[i];
+      if (r[2] === '' || (excluir && excluir[i]) || !pasa(r)) continue;
+      var d = km(lugar.lat, lugar.lng, +r[2], +r[3]);
+      if (d <= RADIO) hits.push({ i: i, d: d });
+    }
+    hits.sort(function (a, b) { return a.d - b.d; });
+    return { total: hits.length, radio: RADIO, items: hits.slice(0, CERCA_N).map(function (h) {
+      var o = JSON.parse(self._f(h.i)[2]); o.dl = Math.round(h.d * 100) / 100; return o;
+    }) };
+  };
+  // Lugar y sitios de alrededor de lo buscado (sin los que ya salen al buscar el texto). sinCerca: solo el lugar.
+  Motor.prototype.cercaDe = function (p, sinCerca) {
+    var tokens = TB.norm(p.q).split(' ').filter(Boolean);
+    if (!tokens.length) return {};
+    var texto = this._textoHits(tokens), lugar = this.lugar(p.q, texto), out = {};
+    if (!lugar) return out;
+    out.lugar = lugar;
+    if (lugar.lat != null && !sinCerca) { var ex = {}; texto.forEach(function (i) { ex[i] = 1; }); out.cerca = this.cerca(p, lugar, ex); }
+    return out;
   };
 
   /* ---------- En la web: de lo que llega a registros completos ---------- */
@@ -273,5 +440,6 @@
   }
 
   TB.Datos = { limpiarAviso: limpiarAviso, unirPestanas: unirPestanas, esPrivada: esPrivada, preparar: preparar, Motor: Motor, hidratar: hidratar, MAX: MAX,
+    cargarLugares: cargarLugares, RADIO: RADIO,
     huella: huella, rotar: rotar, diaNum: diaNum, tarjeta: function (r) { return pick(r, TARJETA); } };
 })(typeof window !== 'undefined' ? window : globalThis);
