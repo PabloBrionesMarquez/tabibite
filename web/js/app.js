@@ -826,7 +826,9 @@
       area.textContent = t('pill.list', { n: TB.fmtInt(S.scope === 'buscar' ? S.total : S.results.length) }); area.dataset.act = 'list'; area.hidden = false;
     } else area.hidden = true;
     var b = TB.Map.getBounds();
-    can.hidden = !(mapVisible && b && z < 6.8 && b[0] > -13 && (isDesktop() || ($('#welcome').hidden && $('#nearSheet').hidden)) && !S.prov && !S.coll);
+    // Botón «Canarias» cuando las islas no se ven (en pantallas anchas pueden quedar al sur, no solo al oeste)
+    var K = TB.Map.CANARIAS, canVisible = b && b[0] < K[2] && b[2] > K[0] && b[1] < K[3] && b[3] > K[1];
+    can.hidden = !(mapVisible && b && z < 6.8 && !canVisible && (isDesktop() || ($('#welcome').hidden && $('#nearSheet').hidden)) && !S.prov && !S.coll);
   }
 
   /* ---------- Idioma ---------- */
