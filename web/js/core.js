@@ -226,13 +226,73 @@
   // Nombres antiguos o equivalentes de categoría que se escriban a mano en la hoja
   var CAT_ALIAS = { 'fusion': 'Creativa', 'cocina de autor': 'Creativa', 'de autor': 'Creativa', 'autor': 'Creativa', 'creativa': 'Creativa' };
   function catAlias(c) { return CAT_ALIAS[norm(c)] || c; }
+  /* ---------- Nombres de fuera de España para la búsqueda ---------- */
+  // Así «Nápoles», «Naples», «Toscana», «Cerdeña» o «Algarve» encuentran los sitios aunque la hoja diga «Napoli».
+  // La región sale de las coordenadas: rejilla de celdas de 0,05° hecha con los pueblos de GeoNames (cities1000, CC BY 4.0).
+  // Cada letra es una región y «-» es mar o fuera. Cada fila es una latitud y va comprimida: «12a» son doce celdas «a».
+  var REJILLA = {
+    it: { x0: 6.6, y0: 35.45, p: 0.05, c: 240, f: ["115-10h115-","115-10h115-","116-9h115-","117-7h116-","119-3h118-","","","","","","","","","","","","","","","","","168-5h67-","159-16h65-","107-3h47-18h65-","104-8h43-20h65-","103-10h42-20h65-","102-11h40-22h65-","102-11h39-23h65-","102-11h39-24h64-","103-9h38-27h63-","104-6h34-34h62-","141-37h62-","140-38h62-","136-42h62-","134-44h62-","133-44h63-","131-46h63-","131-46h63-","126-50h64-","120-55h65-","118-57h65-","117-59h64-","115-61h64-","114-62h64-","113-64h63-","113-64h63-","112-66h2-10f50-","111-68h14f47-","110-69h15f46-","110-69h16f45-","110-69h16f45-","111-69h15f45-","112-67h17f44-","115-65h17f43-","116-27h2-35h19f41-","118-24h16-22h21f39-","119-21h19-22h21f38-","120-5h3-8h27-18h22f37-","163-18h23f36-","161-11h3-6h23f36-","160-12h9-23f36-","160-12h9-23f36-","129-6h25-11h10-23f36-","128-8h24-11h9-24f36-","127-10h24-8h11-24f36-","127-10h25-5h14-24f4-2f29-","44-3j80-9h46-31f27-","40-9j79-8h47-31f26-","38-13j79-4h52-29f25-","34-18j134-29f25-","32-21j4-3j126-29f25-","30-23j2-7j123-30f25-","29-34j122-30f25-","29-34j122-30f25-","29-34j122-30f25-","30-33j122-30f25-","31-32j121-31f25-","32-32j120-31f25-","31-33j119-32f25-","31-33j118-33f25-","32-32j117-33f26-","33-31j117-32f27-","35-28j117-32f28-","36-28j116-30f24-2n4-","36-28j116-28f24-7n-","35-30j115-27f21-12n","35-30j114-26f22-13n","35-31j109-d3-25f22-14n","34-33j105-7d26f20-15n","34-33j103-9d2r7f6r11f20-15n","34-33j102-11d3r5f7r10f19-16n","34-32j101-14d15r9f18-17n","35-31j99-17d14r7f3r17-17n","35-30j99-18d15rfrf7r16-17n","34-30j99-20d24r8-n-23n","34-31j97-22d23r5-28n","33-33j96-21d23r2n2-30n","33-33j96-20d23r35n","33-34j84-3d9-19d22r35n-","31-35j83-7d7-18d23r34n2-","30-36j82-32d24r32n4-","30-37j78-2d-31d24r31n6-","30-38j74-36d24r31n7-","30-38j67-3g3-37d24r30n8-","31-36j66-7g-37d24r30n8-","31-36j59-2g4-9g35d19r2n5r30n8-","31-35j58-7g-9g34d20r36n9-","29-37j57-8g-9g35d18r31n-3n11-","28-37j57-19g-34d15r32n17-","28-37j57-10g-7g3-36d10r31n20-","28-37j58-9g10-38d8r31n21-","28-9j-27j58-8g11-37d10r29n22-","29-7j4-25j60-7g4-6g35d3n8r29n23-","31-3j9-21j62-16g31d9n5r29n24-","46-17j62-18g29d41n27-","47-16j61-20g29d39n28-","47-15j60-23g28d34n33-","48-12j58-28g24d34n36-","49-9j58-30g23d32n39-","115-31g3ds7d6s6d30n41-","115-32g3s4d14s28n44-","113-35g19s27n46-","111-37g19s25n48-","110-38g19s26n47-","108-39g22s25n46-","108-38g3l21s24n46-","108-29g3l3g8l6sl12s25n45-","106-30g16l5s2l11s26n44-","104-32g16l3s5l10s26n44-","102-33g27l9s25n44-","100-33g29l10s24n44-","100-29gl2g32l9s21n46-","99-30g36l7s-19n48-","99-31g36l5s2-10n5-n51-","99-36g32l7-9n57-","83-6i2-2i4-38g31l8-8n58-","82-13i37g33l11-5n59-","81-14i37g30l78-","81-15i35g30l79-","82-15i20g3q11g30l79-","82-16i19g5q9g28l81-","84-16i13g9q10g26l82-","71-6i8-16i12g13q6glg22l84-","69-10i4-20i10g16q7g19l85-","68-12i-22i4gqg2qg18q6g18l86-","67-36i4g24q3g3m16l87-","67-36i3g26q5m15l88-","67-39i26q10m10l88-","64-2i-40i23q15m6l89-","61-46i21q19m4l89-","61-8i-38i18q23ml90-","60-10i4-34i17q25m90-","60-10i4-32i19q25m90-","61-8i5-32i19q25m90-","61-7i7-31iq2i16q24m91-","64-2i8-35i16q23m92-","73-36i16q23m92-","72-38i15q23m92-","71-38i15q23m93-","71-38i10qm3q23m94-","70-41i8q27m94-","70-40i4q31m95-","69-43i2q31m95-","18-6o45-43i32m96-","16-12o41-44i30m97-","16-15o38-46i27m98-","14-19o36-37i8e26m100-","14-20o34-37i9e22m104-","14-21o29-2o-37i13e2m3e13m105-","14-22o25-6o35i21e10m107-","14-23o22-8o35i21e9m108-","15-23o19-11o19ie14i21e6m111-","14-10b16o16-13o17i2e14i21e4m113-","12-12b2o2b13o10-17o17i8e8i23em115-","7-22b12o8-17o12i4ei12e2i26e117-","5-24b14o4-19o12i44e118-","3-26b36o9i47e119-","3-28b31o10i47e121-","3-28b31o7i50e121-","3-29b29o3e3i52e121-","3-30b25o61e121-","3-34b22o59e122-","4-36b3o3b13o59e122-","4-42b3o4bo64e122-","4-48b66e122-","5-47b3a62e2c121-","-51b3a62e4c119-","49b7a60e5c119-","49b5a46ec15e6c118-","48b6a24e3a4e2a9e6c8ec3e8c118-","47b8a19e7a2e13a11cece11c119-","41b3a2b10a17e8ae11a27c120-","41b15a5e4a3e23a27c122-","40b27ae21a29c122-","39b49a30c122-","39b48a32c121-","3-35b46a35c121-","4-35ba3b39a40c118-","6-37b39a42c116-","8-37b37a45c16-3p94-","6-4t33b38a50c9-9p91-","5-8t2bt26b39a51cp-16p90-","4-13t3b4t18b39a50c19p90-","3-24t14b40a49c20p90-","2-24t15b41a47c21p90-","2-25t13b43a2c6k38c20p91-","3-23t13b45a2c6k36c21p91-","3-23t14b39a2k4a7k29cp5c21p92-","3-22t15b38a15k26c28p93-","4-21t15b37a15k2c2k21c28p95-","7-t-14t18b37a23k15c29p95-","13-10t19b36a24k15c28p95-","23-19b37a23k15c27p96-","25-16b38a27k12c27p95-","27-14b39a28k10c27p95-","27-14b5a-33a26k9cpc28p95-","28-14b2a6-30a24k11c29p96-","28-13b9-30a23k13c27p97-","30-11b9-29a24k14c26p97-","32-9b9-12a-16a26k13c26p96-","32-9b10-10a5-14a25k14c25p96-","34-5b13-7a7-12a29k16c21p96-","54-3a9-9a33k15c21p96-","67-7a35k3c3k7c21p97-","68-5a44k5c19p99-","73-46k3c5p113-","74-45k121-","74-45k121-","74-9k-33k123-","75-8k4-29k124-","77-4k7-27k125-","92-23k125-","94-7k2-12k125-"] },
+    pt: { x0: -9.55, y0: 36.9, p: 0.05, c: 68, f: ["5-39A24-","5-42A21-","5-43A20-","5-44A19-","6-43A19-","6-44A18-","7-43A18-","8-41A19-","8-41A19-","8-20A6B14A20-","8-7A4B7A10B12A20-","9-3A9B3A13B12A19-","10-29B9A20-","9-31B8A20-","9-33B5A21-","8-35B3A22-","8-36B24-","8-36B24-","7-38B23-","7-39B3-5B14-","7-39B-9B12-","7-50B11-","7-51B10-","7-51B10-","8-50B10-","8-50B10-","5-53B10-","4-53B11-","3-53B12-","2-53B13-","2-24z25B17-","25z26B17-","21z29B18-","18z31B19-","17z33B18-","17z35B16-","18z35B15-","19z35B14-","22z33B13-","24z32B12-","24z32B12-","24z33B11-","23z34B11-","23z34B11-","23z33B12-","24z31B13-","24z30B14-","26z26B16-","28z24B16-","30z22B16-","30z21B17-","30z21B17-","32z18B18-","35z14B19-","3-32z12B21-","3-33z3B10z19-","3-48z17-","4-48z16-","5-48z15-","5-48z15-","6-47z15-","6-47z15-","7-47z14-","7-47z14-","7-48z13-","6-49z13-","7-48z13-","7-49z12-","8-48z12-","9-47z12-","9-47z12-","9-46z13-","10-45z13-","9-45z14-","9-47z12-","10-46z12-","10-47z11-","11-47z10-","12-46z10-","12-47z9-","12-48z8-","11-50z7-","11-51z6-","11-51z6-","10-52z6-","10-52z6-","10-53z5-","9-59z","9-59z","8-60z","8-60z","8-60z","8-60z","8-60z","7-61z","7-61z","7-61z","7-58z3-","7-57z4-","7-56z5-","8-54z6-","8-53z7-","10-30z6-14z8-","10-28z10-6z-2z11-","11-23z34-","12-22z34-"] }
+  };
+  var REGION_IT = { a: 'lombardia lombardy', b: 'piemonte piamonte piedmont', c: 'veneto', d: 'campania', e: 'emilia romagna emilia romana',
+    f: 'calabria', g: 'lazio lacio latium', h: 'sicilia sicily', i: 'toscana tuscany', j: 'cerdena sardegna sardinia',
+    k: 'trentino alto adige sudtirol', l: 'abruzzo abruzos', m: 'marche marcas', n: 'puglia apulia pulla', o: 'liguria',
+    p: 'friuli venezia giulia venecia julia', q: 'umbria', r: 'basilicata', s: 'molise', t: 'valle d aosta valle de aosta aosta valley' };
+  var REGION_PT = { A: 'algarve', B: 'alentejo' };
+  var ISLAS_PT = [[-17.4, 32.3, -16.2, 33.2, 'madeira madera'], [-31.6, 36.8, -24.6, 40.0, 'azores acores']];
+  // Nombres de una misma ciudad (en su idioma, en español y en inglés): cualquiera encuentra a los demás
+  var CIUDADES = [["napoli", "napoles", "naples"], ["firenze", "florencia", "florence"], ["venezia", "venecia", "venice"], ["milano", "milan"], ["torino", "turin"], ["genova", "genoa"], ["roma", "rome"], ["padova", "padua"], ["mantova", "mantua"], ["bologna", "bolonia"], ["siracusa", "syracuse"], ["pompei", "pompeya", "pompeii"], ["taranto", "tarento"], ["porto", "oporto"], ["lisboa", "lisbon"], ["braganca", "braganza"], ["londres", "london"], ["nueva york", "new york", "nyc"], ["tokio", "tokyo"], ["salzburgo", "salzburg"], ["burdeos", "bordeaux"], ["san juan de luz", "saint jean de luz"], ["la valeta", "valletta"], ["nueva orleans", "new orleans"], ["munich", "munchen"], ["viena", "wien", "vienna"], ["praga", "praha", "prague"], ["bruselas", "brussels", "bruxelles"], ["atenas", "athens"], ["estambul", "istanbul"], ["copenhague", "copenhagen", "kobenhavn"], ["estocolmo", "stockholm"], ["ginebra", "geneve", "geneva"], ["marsella", "marseille"]];
+  // Zonas conocidas: pueblos que la gente busca por el nombre de la zona
+  var ZONAS = [[["amalfi", "positano", "ravello", "praiano", "maiori", "minori", "atrani", "cetara", "furore", "conca dei marini", "vietri sul mare"], "costa amalfitana amalfi coast"], [["monterosso al mare", "monterosso", "vernazza", "corniglia", "manarola", "riomaggiore"], "cinque terre"], [["como", "bellagio", "varenna", "menaggio", "cernobbio", "tremezzo", "lenno"], "lago de como lago di como lake como"], [["murano", "burano", "torcello", "mazzorbo", "lido di venezia"], "venecia venezia venice"], [["capri", "anacapri"], "capri"]];
+  var ALIAS_LOC = null;
+  function aliasLoc() {
+    if (ALIAS_LOC) return ALIAS_LOC;
+    var a = {}, poner = function (k, v) { a[k] = a[k] ? a[k] + ' ' + v : v; };
+    CIUDADES.forEach(function (g) { g.forEach(function (n) { poner(n, g.join(' ')); }); });
+    ZONAS.forEach(function (z) { z[0].forEach(function (p) { poner(p, z[1]); }); });
+    return (ALIAS_LOC = a);
+  }
+  var FILAS_REJILLA = {};
+  function celdaRejilla(k, lat, lng) {
+    var g = REJILLA[k];
+    if (!g || lat == null || lng == null || !isFinite(lat) || !isFinite(lng)) return '';
+    var i = Math.floor((lat - g.y0) / g.p), j = Math.floor((lng - g.x0) / g.p);
+    if (i < 0 || i >= g.f.length || j < 0 || j >= g.c) return '';
+    var fila = FILAS_REJILLA[k + i];
+    if (fila == null) {
+      var enc = g.f[i] || '', n = '', partes = [];
+      for (var c = 0; c < enc.length; c++) {
+        var ch = enc.charAt(c);
+        if (ch >= '0' && ch <= '9') n += ch; else { partes.push(new Array((n ? +n : 1) + 1).join(ch)); n = ''; }
+      }
+      fila = FILAS_REJILLA[k + i] = partes.join('');
+    }
+    var x = fila.charAt(j);
+    return x === '-' ? '' : x;
+  }
+  // Palabras de más para buscar: otros nombres de la ciudad, de su zona y de su región. Solo para sitios de fuera de España.
+  function aliasBusqueda(rec) {
+    var k = rec.coleccion || 'espana';
+    if ((k === 'espana' || k === 'carretera') && rec.provCode) return '';
+    var out = [], loc = norm(rec.localidad), a = aliasLoc();
+    var lat = rec.lat === '' || rec.lat == null ? null : +rec.lat, lng = rec.lng === '' || rec.lng == null ? null : +rec.lng;
+    if (loc && a[loc]) out.push(a[loc]);
+    if (k === 'italia') { var r = celdaRejilla('it', lat, lng); if (r && REGION_IT[r]) out.push(REGION_IT[r]); }
+    if (k === 'portugal' && lat != null && lng != null) {
+      var isla = ISLAS_PT.filter(function (b) { return lng >= b[0] && lat >= b[1] && lng <= b[2] && lat <= b[3]; })[0];
+      if (isla) out.push(isla[4]);
+      else { var p = celdaRejilla('pt', lat, lng); if (p && REGION_PT[p]) out.push(REGION_PT[p]); }
+    }
+    return out.join(' ');
+  }
+
   // Texto en el que se busca (nombre aparte). Lo usan la lectura del CSV y los datos que llegan del portero.
   var provByCodeMap = null;
   function textoBusqueda(rec) {
     if (!provByCodeMap) { provByCodeMap = {}; (TB.PROVINCES || []).forEach(function (p) { provByCodeMap[p.code] = p; }); }
     var prov = rec.provCode ? provByCodeMap[rec.provCode] : null, coll = COLLECTIONS[rec.coleccion] || COLLECTIONS.espana;
     return norm([rec.localidad, rec.zona, rec.provincia, prov ? prov.official + ' ' + (prov.alt || []).join(' ') : '', coll.label, coll.en,
-      (rec.categorias || []).join(' '), rec.recomendadoPor, rec.quePedir, rec.quePedirEn, rec.tipoCocina].join(' '));
+      (rec.categorias || []).join(' '), rec.recomendadoPor, rec.quePedir, rec.quePedirEn, rec.tipoCocina, aliasBusqueda(rec)].join(' '));
   }
 
   // text: CSV o filas ya leídas (p. ej. de una hoja de Google): [[cabecera...], [fila...], ...]
@@ -358,5 +418,5 @@
   TB.parseCSV = parseCSV; TB.toCSV = toCSV; TB.parseCoords = parseCoords;
   TB.parseRestaurants = parseRestaurants; TB.filterRecords = filterRecords; TB.isNew = isNew;
   TB.distanceKm = distanceKm; TB.fmtDistance = fmtDistance; TB.fmtInt = fmtInt; TB.collectionKey = collectionKey;
-  TB.mapsSearchUrl = mapsSearchUrl; TB.headerMap = headerMap; TB.parseDate = parseDate; TB.textoBusqueda = textoBusqueda; TB.findProvince = findProvince;
+  TB.mapsSearchUrl = mapsSearchUrl; TB.headerMap = headerMap; TB.parseDate = parseDate; TB.textoBusqueda = textoBusqueda; TB.aliasBusqueda = aliasBusqueda; TB.findProvince = findProvince;
 })(typeof window !== 'undefined' ? window : globalThis);

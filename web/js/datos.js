@@ -124,8 +124,25 @@
     return this.cortos;
   };
   Motor.prototype._l = function () {
-    if (!this.largos) { var t = this.secs.i || ''; this.largos = t ? t.split('\n') : []; }
+    if (!this.largos) {
+      var t = this.secs.i || '';
+      this.largos = t ? t.split('\n') : [];
+      this._otrosNombres();
+    }
     return this.largos;
+  };
+  // Otros nombres de los sitios de fuera de España (Nápoles, Toscana, Algarve…). Se añaden aquí porque la hoja
+  // puede tener un script anterior que no los pone; si ya vienen, no se repiten.
+  Motor.prototype._otrosNombres = function () {
+    if (!TB.aliasBusqueda) return;
+    var C = this._c(), L = this.largos;
+    for (var i = 0; i < L.length; i++) {
+      var c = C[i];
+      if (!c || ((c[9] === 'espana' || c[9] === 'carretera') && c[1] !== '_')) continue;
+      var f = L[i].split(CAMPO), extra;
+      try { extra = TB.aliasBusqueda(JSON.parse(f[2])); } catch (e) { continue; }
+      if (extra && (' ' + f[1] + ' ').indexOf(' ' + extra + ' ') < 0) { f[1] = (f[1] ? f[1] + ' ' : '') + extra; L[i] = f.join(CAMPO); }
+    }
   };
   Motor.prototype._f = function (i) { return this._l()[i].split(CAMPO); };
   // Texto JSON de una provincia, tal cual (sin leerlo): '[{...},{...}]'
