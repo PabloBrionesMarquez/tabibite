@@ -283,8 +283,8 @@ svg{width:20px;height:20px;flex:none}
 /* ---------- Modales ---------- */
 .modal{position:fixed;inset:0;z-index:50;background:rgba(15,23,42,.42);display:flex;align-items:flex-end;justify-content:center;animation:fade .15s}
 @keyframes fade{from{opacity:0}}
-.modal-card{width:100%;max-width:620px;max-height:88vh;overflow-y:auto;background:#fff;border-radius:22px 22px 0 0;padding:16px 20px calc(20px + env(safe-area-inset-bottom))}
-.modal-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.modal-card{width:100%;max-width:620px;max-height:88vh;max-height:min(88dvh,calc(100dvh - env(safe-area-inset-top) - 16px));overflow-y:auto;overscroll-behavior:contain;background:#fff;border-radius:22px 22px 0 0;padding:16px 20px calc(20px + env(safe-area-inset-bottom))}
+.modal-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-16px -20px 10px;padding:16px 20px 8px;position:sticky;top:-16px;z-index:3;background:#fff;border-radius:22px 22px 0 0}
 .modal-head h2{margin:0;font-size:19px;font-weight:800;letter-spacing:-.01em}
 .modal-filter{width:100%;height:46px;border:1px solid var(--line);border-radius:12px;padding:0 14px;font-size:16px;outline:0}
 .modal-filter:focus{border-color:var(--blue)}
@@ -332,6 +332,7 @@ svg{width:20px;height:20px;flex:none}
   .d-photo{margin-top:-18px;border-radius:18px 18px 0 0}
   .modal{align-items:center}
   .modal-card{border-radius:20px;padding-bottom:20px}
+  .modal-head{border-radius:20px 20px 0 0}
   .prov-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
   .toast{bottom:24px}
 }
@@ -345,4 +346,4 @@ svg{width:20px;height:20px;flex:none}
 .coll-btn.prem{background:#fbf7ec;border-color:#efe0b5;color:var(--prem)}.coll-btn.prem .coll-name svg{color:#b8860b}
 .lists-grid{grid-template-columns:1fr;margin-top:4px}.modal-sub{margin:2px 0 0;color:var(--ink-2);font-size:13.5px}
 .btn-info{width:36px;height:36px;border:1px solid var(--line);border-radius:50%;background:#fff;color:var(--ink-2)}.btn-info svg{width:18px;height:18px}
-@media (max-width:380px){.btn-info{display:none}}
+@media (max-width:460px){.btn-sug .lbl-corto,.btn-sug .lbl-largo{display:none}.btn-sug{width:38px;padding:0;justify-content:center}.btn-sug svg{width:18px;height:18px}}
