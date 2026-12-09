@@ -156,7 +156,7 @@ button.tag.lista{cursor:pointer;font-family:inherit;line-height:inherit}
 .card-actions a,.card-actions button{color:var(--blue);text-decoration:none;display:inline-flex;align-items:center;gap:3px;min-height:32px}
 .card-actions svg{width:15px;height:15px}
 .card-fav{position:absolute;right:6px;bottom:6px;color:var(--ink-3)}
-.card-fav.on,.d-head-btns .on{color:#e11d48}
+.card-fav.on,.d-head-btns .on{color:var(--blue)}
 .list-more{height:1px}
 .empty{text-align:center;padding:40px 16px;color:var(--ink-2)}
 .empty h3{color:var(--ink);margin:0 0 6px;font-size:17px}
@@ -364,6 +364,20 @@ button.tag.lista{cursor:pointer;font-family:inherit;line-height:inherit}
 .plus-aviso-txt{flex:1;font-size:13.5px;font-weight:600;line-height:1.35}
 .plus-aviso b{flex:none;padding:7px 12px;border-radius:999px;background:var(--blue);color:#fff;font-size:13px}
 .coll-btn.pronto{opacity:.55;cursor:default}
+/* Guardados: pasarlos a otro dispositivo */
+.guard-head{margin:0 0 12px;padding:12px;border:1px solid var(--line);border-radius:14px;background:#fff}
+.guard-head p{margin:0 0 10px;font-size:13.5px;font-weight:600;color:var(--ink-2)}
+.guard-acc{display:flex;flex-wrap:wrap;gap:8px}
+.guard-acc .chip svg,.empty .chip svg{width:16px;height:16px;margin-right:6px;vertical-align:-3px}
+.guard-head small{display:block;margin-top:10px;font-size:12px;line-height:1.5;color:var(--ink-3)}
+.modal-card.guard-card{max-width:480px}
+.guard-n{margin:-4px 0 10px;font-size:15px;font-weight:700;color:var(--ink)}
+.guard-nombres{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:8px;max-height:46vh;overflow:auto}
+.guard-nombres li{padding:9px 12px;border-radius:12px;background:var(--bg)}
+.guard-nombres b{display:block;font-size:14.5px}
+.guard-nombres span{display:block;font-size:12.5px;color:var(--ink-3)}
+.guard-nombres .mas{background:none;padding:2px 12px;font-size:13px;color:var(--ink-3)}
+.guard-nota{margin:0 0 12px;font-size:13px;color:var(--ink-2)}
 .about-vista{margin-top:4px;font-size:12.5px;color:var(--ink-3)}
 
 .toast{position:fixed;z-index:60;left:50%;bottom:calc(var(--tabbar) + 16px);transform:translate(-50%,20px);opacity:0;pointer-events:none;background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;font-weight:600;transition:.2s;max-width:calc(100% - 32px)}

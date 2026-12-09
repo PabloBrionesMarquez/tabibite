@@ -121,7 +121,11 @@
   function completarFavs() {
     var falta = Array.from(S.favs).filter(function (id) { return !S.byId[id] && !favSnapshots()[id]; }).slice(0, 20);
     return Promise.all(falta.map(function (id) {
-      return TB.Store.sitio(id).then(function (r) { if (r) { indexar([r]); guardarFav(r); } }, function () { /* se intentará otra vez */ });
+      return TB.Store.sitio(id).then(function (r) {
+        if (!r) return;
+        indexar([r]);
+        if (r.id !== id) cambiarId(id, r); else guardarFav(r);   // enlace de antes: se pasa al fijo
+      }, function () { /* se intentará otra vez */ });
     }));
   }
   function cambiarId(viejo, r) {
@@ -409,14 +413,15 @@
     renderNearCta();
     if (!n && !more) {
       list.innerHTML = S.onlyFavs
-        ? '<div class="empty"><h3>' + esc(t('empty.favsT')) + '</h3><p>' + esc(t('empty.favsD')) + '</p></div>'
+        ? '<div class="empty"><h3>' + esc(t('empty.favsT')) + '</h3><p>' + esc(t('empty.favsD')) + '</p><div class="acciones"><button class="chip" data-act="pegarGuard">' +
+          '<svg aria-hidden="true"><use href="#i-addsq"/></svg>' + esc(t('guard.pegar')) + '</button></div></div>'
         : '<div class="empty"><h3>' + esc(S.q ? t('empty.qT', { q: S.q }) : t('empty.T')) + '</h3><p>' + esc(S.q ? t('empty.qD') : t('empty.D')) + '</p><div class="acciones">' +
           (S.q ? '<button class="chip on" data-act="sugerir">' + esc(t('empty.sugerir')) + '</button><button class="chip" data-act="reset">' : '<button class="chip on" data-act="reset">') +
           esc(t('empty.btn')) + '</button></div></div>';
       return;
     }
     var slice = S.results.slice(S.shown, S.shown + PAGE), desde = S.shown;
-    if (!more) list.insertAdjacentHTML('beforeend', avisoPlus());
+    if (!more) list.insertAdjacentHTML('beforeend', avisoPlus() + cabeceraGuardados());
     list.insertAdjacentHTML('beforeend', slice.map(function (x, j) { return (S.cercaN && desde + j === textN ? cercaHead(textN) : '') + cardHtml(x); }).join(''));
     S.shown += slice.length;
   }
@@ -425,6 +430,8 @@
     if (act && act.dataset.act === 'reset') { resetFilters(); applyFilters(); fitAll(); return; }
     if (act && act.dataset.act === 'sugerir') { abrirAviso('nuevo', null, { nombre: S.q }); return; }
     if (act && act.dataset.act === 'plus') { abrirPlus('provincia'); return; }
+    if (act && act.dataset.act === 'pasarGuard') { pasarGuardados(); return; }
+    if (act && act.dataset.act === 'pegarGuard') { abrirPegar(); return; }
     if (act && act.dataset.act === 'sugerirLugar') { abrirAviso('nuevo', null, { localidad: S.lugar ? S.lugar.nombre : S.q }); return; }
     var card = e.target.closest('.card'); if (!card) return;
     var id = card.dataset.id;
@@ -667,6 +674,83 @@
     var tactil = window.matchMedia && matchMedia('(pointer: coarse)').matches;
     if (nativo && tactil) nativeShare(d).catch(function (e) { if (!e || e.name !== 'AbortError') openShareSheet(d, false); });
     else openShareSheet(d, nativo);
+  }
+
+  /* ---------- Guardados: pasarlos a otro dispositivo o compartirlos con un enlace ----------
+     tabibite.com/#g-<sitio>.<sitio>… Cada sitio va por su código fijo («~código») o, si se guardó antes, por su enlace entero.
+     No se guarda nada en el servidor: el enlace lleva la lista. */
+  function enlaceGuardados() {
+    var base = C.publicUrl || (/^https?:/.test(location.protocol) && !enMarco() ? location.origin + location.pathname : 'https://tabibite.com/');
+    return base + '#g-' + Array.from(S.favs).slice(0, 300).map(function (id) {
+      var j = id.lastIndexOf('--'); return encodeURIComponent(j > 0 ? '~' + id.slice(j + 2, j + 10) : id);
+    }).join('.');
+  }
+  function leerGuardados(txt) {
+    var m = String(txt || '').match(/#g-([^\s#]+)/);
+    if (!m) return null;
+    var vistos = {}, ids = m[1].split('.').map(function (x) {
+      try { x = decodeURIComponent(x); } catch (e) { /* tal cual */ }
+      return x.charAt(0) === '~' ? 'g--' + x.slice(1) : x;
+    }).filter(function (id) { if (vistos[id] || !/^[a-z0-9ñ-]{1,90}$/.test(id)) return false; vistos[id] = 1; return true; });
+    return ids.length ? ids.slice(0, 300) : null;
+  }
+  function pasarGuardados() {
+    if (!S.favs.size) return;
+    medir('guard_pasar', { d: S.favs.size });
+    var d = { url: enlaceGuardados(), text: t('guard.compartirTxt', { n: S.favs.size }), title: t('guard.compartirTit') };
+    var nativo = !!navigator.share && !enMarco(), tactil = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+    if (nativo && tactil) nativeShare(d).catch(function (e) { if (!e || e.name !== 'AbortError') openShareSheet(d, false); });
+    else openShareSheet(d, nativo);
+  }
+  var guardRecs = [];
+  function abrirPegar() {
+    var f = $('#guardPegar'); f.reset(); f.hidden = false; $('#guardLista').hidden = true; $('#guardError').hidden = true;
+    openModal('#guardModal');
+    if (isDesktop()) f.elements.enlace.focus();
+  }
+  function abrirGuardados(ids) {
+    $('#guardPegar').hidden = true; $('#guardLista').hidden = false; $('#guardAnadir').hidden = true; $('#guardNota').hidden = true;
+    $('#guardN').textContent = t('guard.cargando'); $('#guardNombres').innerHTML = '';
+    if ($('#guardModal').hidden) openModal('#guardModal');
+    medir('guard_ver', { d: ids.length });
+    var recs = new Array(ids.length), i = 0;
+    function uno() {
+      var k = i++;
+      if (k >= ids.length) return Promise.resolve();
+      return TB.Store.sitio(ids[k]).then(function (r) { recs[k] = r; }, function () { recs[k] = null; }).then(uno);
+    }
+    var hilos = []; for (var h = 0; h < 6; h++) hilos.push(uno());
+    Promise.all(hilos).then(function () {
+      var vistos = {}, ok = recs.filter(function (r) { if (!r || vistos[r.id]) return false; vistos[r.id] = 1; return true; });
+      var faltan = recs.filter(function (r) { return !r; }).length;
+      indexar(ok);
+      guardRecs = ok.filter(function (r) { return !S.favs.has(r.id); });
+      $('#guardN').textContent = ok.length ? t('guard.n', { n: nSites(ok.length) }) : t('guard.ninguno');
+      $('#guardNombres').innerHTML = ok.slice(0, 8).map(function (r) { return '<li><b>' + esc(r.nombre) + '</b><span>' + esc(whereText(r)) + '</span></li>'; }).join('') +
+        (ok.length > 8 ? '<li class="mas">' + esc(t('guard.mas', { n: TB.fmtInt(ok.length - 8) })) + '</li>' : '');
+      var notas = [];
+      if (ok.length && !guardRecs.length) notas.push(t('guard.yaTodos'));
+      if (faltan) notas.push(t('guard.faltan', { n: TB.fmtInt(faltan) }));
+      $('#guardNota').textContent = notas.join(' '); $('#guardNota').hidden = !notas.length;
+      $('#guardAnadir').hidden = !guardRecs.length;
+      $('#guardAnadir').lastElementChild.textContent = t('guard.anadir', { n: TB.fmtInt(guardRecs.length) });
+    });
+  }
+  function anadirGuardados() {
+    var n = guardRecs.length;
+    guardRecs.forEach(function (r) { S.favs.add(r.id); guardarFav(r); });
+    saveFavs(); medir('guard_anadir', { d: n });
+    guardRecs = []; closeModals();
+    toast(t('guard.hecho', { n: TB.fmtInt(n) }));
+    TB.Map.refreshFavs();
+    if (S.onlyFavs) applyFilters();
+  }
+  function cabeceraGuardados() {
+    if (!S.onlyFavs) return '';
+    return '<div class="guard-head"><p>' + esc(t('guard.nota')) + '</p><div class="guard-acc">' +
+      '<button class="chip" type="button" data-act="pasarGuard"><svg aria-hidden="true"><use href="#i-share"/></svg>' + esc(t('guard.pasar')) + '</button>' +
+      '<button class="chip" type="button" data-act="pegarGuard"><svg aria-hidden="true"><use href="#i-addsq"/></svg>' + esc(t('guard.pegar')) + '</button></div>' +
+      '<small>' + esc(t('guard.ayuda')) + '</small></div>';
   }
 
   /* ---------- Provincias ---------- */
@@ -988,7 +1072,9 @@
     $('#instPasos').innerHTML = PASOS[p].map(function (x) {
       return '<li><p>' + conTeclas(x[0]) + '</p>' + (x[1] ? '<small>' + conTeclas(x[1]) + '</small>' : '') + '</li>';
     }).join('');
-    $('#instNota').innerHTML = conTeclas(NOTA[p]); $('#instNota').hidden = false;
+    // En el iPhone la app instalada no ve lo guardado en Safari: se avisa antes de instalar
+    var avisoG = p === 'ios' && plataforma() === 'ios' && S.favs.size ? '<b>' + esc(t('guard.instalar', { n: TB.fmtInt(S.favs.size) })) + '</b><br>' : '';
+    $('#instNota').innerHTML = avisoG + conTeclas(NOTA[p]); $('#instNota').hidden = false;
     // El botón de una sola vez (Chrome y Edge lo permiten) solo en Android y ordenador
     $('#instAhora').hidden = !(deferredPrompt && p !== 'ios' && p === plataforma());
   }
@@ -1076,6 +1162,7 @@
     if (h === 'en' || h === 'es') { if (TB.lang !== h) switchLang(); setHash(''); return false; }
     if (h === 'instalar' || h === 'install') { setHash(''); abrirInstalar('enlace'); return false; }
     if (h === 'plus') { setHash(''); abrirPlus('enlace'); return false; }
+    if (h.indexOf('g-') === 0) { var gs = leerGuardados('#' + h); setHash(''); if (gs) abrirGuardados(gs); else toast(t('guard.malEnlace')); return false; }
     if (h === 'vista-25' || h === 'vista-beta') { location.reload(); return false; }   // lo aplica store.js al cargar
     if (h.indexOf('r-') === 0 && h.length > 2) {
       if (!isDesktop()) setView('map');
@@ -1159,6 +1246,13 @@
     }
     $('#aboutSuggest').addEventListener('click', function () { abrirAviso('nuevo'); });
     $('#plusForm').addEventListener('submit', enviarPlus);
+    $('#guardPegar').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var ids = leerGuardados(this.elements.enlace.value);
+      if (!ids) { var er = $('#guardError'); er.textContent = t('guard.malEnlace'); er.hidden = false; return; }
+      abrirGuardados(ids);
+    });
+    $('#guardAnadir').addEventListener('click', anadirGuardados);
     $('#plusOtro').addEventListener('click', plusForm);
     $('#aboutPlus').hidden = !(C.esperaVisible || TB.vista25);
     var bv = $('#aboutVista');

@@ -27,8 +27,9 @@
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
   <symbol id="i-locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
-  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
-  <symbol id="i-heart-f" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+  <!-- «Guardados»: marcador (se llaman i-heart por compatibilidad; antes eran un corazón) -->
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M7.5 3.5h9a1.5 1.5 0 0 1 1.5 1.5v15.2a.5.5 0 0 1-.8.4L12 16.9l-5.2 3.7a.5.5 0 0 1-.8-.4V5a1.5 1.5 0 0 1 1.5-1.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+  <symbol id="i-heart-f" viewBox="0 0 24 24"><path d="M7.5 3.5h9a1.5 1.5 0 0 1 1.5 1.5v15.2a.5.5 0 0 1-.8.4L12 16.9l-5.2 3.7a.5.5 0 0 1-.8-.4V5a1.5 1.5 0 0 1 1.5-1.5z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
   <symbol id="i-ext" viewBox="0 0 24 24"><path d="M8 16 16 8M9 8h7v7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 12h18M12 3c2.6 2.5 3.9 5.5 3.9 9s-1.3 6.5-3.9 9c-2.6-2.5-3.9-5.5-3.9-9S9.4 5.5 12 3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
   <symbol id="i-chat" viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 0 0-7.4 12.7L3.5 20.5l4.4-1.1A8.5 8.5 0 1 0 12 3.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
@@ -150,7 +151,7 @@
   <nav class="tabbar">
     <button data-tab="map" class="on"><svg><use href="#i-map"/></svg><span data-i18n="tab.map">Mapa</span></button>
     <button data-tab="list"><svg><use href="#i-list"/></svg><span data-i18n="tab.list">Lista</span></button>
-    <button data-tab="favs"><svg><use href="#i-heart"/></svg><span data-i18n="tab.favs">Favoritos</span></button>
+    <button data-tab="favs"><svg><use href="#i-heart"/></svg><span data-i18n="tab.favs">Guardados</span></button>
   </nav>
 </div>
 
@@ -334,6 +335,28 @@
     </div>
     <ol class="pasos" id="instPasos"></ol>
     <p class="inst-nota" id="instNota" hidden></p>
+  </div>
+</div>
+
+<!-- Guardados: añadir desde un enlace (de otro dispositivo o de un amigo): tabibite.com/#g-… -->
+<div class="modal" id="guardModal" role="dialog" aria-modal="true" aria-labelledby="guardTitle" hidden>
+  <div class="modal-card guard-card">
+    <div class="modal-head">
+      <h2 id="guardTitle" data-i18n="guard.title">Añadir a tus guardados</h2>
+      <button class="icon-btn" data-close data-i18n-aria="close"><svg><use href="#i-x"/></svg></button>
+    </div>
+    <form id="guardPegar" novalidate>
+      <p class="inst-sub" data-i18n="guard.pegarAyuda"></p>
+      <label class="campo"><span data-i18n="guard.pegaAqui">Enlace</span><input name="enlace" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://tabibite.com/#g-…"></label>
+      <p class="aviso-error" id="guardError" role="alert" hidden></p>
+      <button class="btn-primary" type="submit"><span data-i18n="guard.ver">Ver los sitios</span></button>
+    </form>
+    <div id="guardLista" hidden>
+      <p class="guard-n" id="guardN"></p>
+      <ul class="guard-nombres" id="guardNombres"></ul>
+      <p class="guard-nota" id="guardNota" hidden></p>
+      <button class="btn-primary" type="button" id="guardAnadir"><svg aria-hidden="true"><use href="#i-heart-f"/></svg><span></span></button>
+    </div>
   </div>
 </div>
 
