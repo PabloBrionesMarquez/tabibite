@@ -67,7 +67,7 @@
       'about.title': 'Sobre la guía', home: 'Inicio: todo el mapa', 'about.isT': 'Qué es (y qué no)', 'about.is': 'No es una guía de críticos ni un ranking. Es la libreta de mucha gente con buen paladar: cada sitio está porque alguien de confianza comió allí y salió contento.', 'about.helpD': 'Dímelo desde la ficha del sitio o con «Sugerir».',
       'about.what': 'Llevo años apuntando dónde se come bien. Empezó con los sitios que me recomendabais por X y acabó siendo una lista de miles en Google Maps. Cuando los enlaces de Google empezaron a fallar, decidí darle casa propia. Esto es TabiBite.',
       'about.whyT': '¿Por qué TabiBite?',
-      'about.why': 'Junta mis dos pasiones, viajar y comer: tabi es «viaje» en japonés y bite, «bocado». Cuando viajo, organizo el viaje alrededor de dónde voy a comer. Esta guía está para ayudarte a hacer lo mismo.',
+      'about.why': 'Junta mis dos pasiones, viajar y comer: tabi es «viaje» en japonés y bite, «mordisco» en inglés. Cuando viajo, organizo el viaje alrededor de dónde voy a comer. Esta guía está para ayudarte a hacer lo mismo.',
       'about.howT': 'Cómo entra un sitio',
       'about.how1': 'Me lo recomienda alguien que ha comido allí.', 'about.how2': 'Lo reviso antes de añadirlo.',
       'about.how3': 'Si cierra o baja el nivel, sale.', 'about.how4': 'Ningún restaurante paga por aparecer.',
