@@ -10,9 +10,11 @@
    La hoja NO se publica: sigue siendo privada.
    ============================================================ */
 
-// Listas que todavía no se enseñan (quítalas de aquí cuando quieras lanzarlas)
-var OCULTAS = ['portugal', 'italia', 'carretera'];
-// Sitios con estado «Pendiente…» (de tu lista Quiero ir): true = salen en la web con la etiqueta «Pendiente»; false = no salen
+// Listas que no salen nunca, ni en la beta. Déjalo vacío: desde el lanzamiento (25/12) es el servidor el que quita
+// los pendientes y deja Portugal e Italia como «Muy pronto», sin tocar la hoja.
+var OCULTAS = [];
+// Sitios con estado «Pendiente…» (de tu lista Quiero ir). Déjalo en true: en la beta salen con la etiqueta «Pendiente»
+// y desde el lanzamiento el servidor no los enseña (solo dice cuántos hay en cada provincia, para TabiBite Plus).
 var PENDIENTES = true;
 // Días que un sitio sale como "Nuevo"
 var DIAS_NUEVO = 45;
