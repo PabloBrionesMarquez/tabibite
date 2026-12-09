@@ -76,6 +76,16 @@
           return r.json();
         });
     },
+    // Lista de espera de TabiBite Plus: email, consentimiento y una pregunta. Se guarda en el servidor (no en la hoja directamente)
+    plus: function (a) {
+      if (!remoto) return Promise.reject(new Error('sinPortero'));
+      return fetch(base + '/v1/plus', { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(a) })
+        .then(function (r) {
+          if (r.status === 429) { var e = new Error('limite'); e.limite = true; throw e; }
+          if (!r.ok) throw new Error('http ' + r.status);
+          return r.json();
+        });
+    },
     resumen: function () {
       if (!remoto) return motorLocal().then(function (m) { return m.resumen; });
       return pedir('/v1/resumen').then(function (r) { Store.offline = false; lsSet(LS + 'resumen', r); return r; }, function (e) {

@@ -39,6 +39,7 @@ function doPost(e) {
   try { datos = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (err) { return salida_('{"error":"formato"}'); }
   var clave = PropertiesService.getScriptProperties().getProperty('CLAVE');
   if (!clave || datos.clave !== clave) return salida_('{"error":"clave"}');
+  if (datos.espera) return salida_(guardarEspera_(datos.espera));
   var a = TB.Datos.limpiarAviso(datos.aviso);
   if (!a) return salida_('{"error":"aviso"}');
   var hoja = guardarAviso_(a);
@@ -60,6 +61,40 @@ function guardarAviso_(a) {
   h.appendRow([new Date(), a.etiqueta, celda_(a.nombre), celda_(a.localidad), celda_(a.provincia), celda_(a.mensaje),
     celda_(a.contacto), celda_(a.enlace), celda_(a.id), a.idioma, 'Pendiente', celda_(a.dispositivo)]);
   return h;
+}
+
+/* ---------- Lista de espera de TabiBite Plus ----------
+   Tu servidor guarda cada alta y te la copia aquí cada 10 minutos, en la pestaña «Privada · Lista de espera»
+   (empieza por «Privada», así que nunca sale en la web). No manda emails: el panel de métricas te dice cuántos hay.
+   Si alguien se apunta dos veces con el mismo email, queda una sola fila. */
+var PESTANA_ESPERA = 'Privada · Lista de espera';
+var INTERES_ESPERA = { anual: 'Plan anual', pase: 'Pase para un viaje', nose: 'Aún no lo sabe' };
+function guardarEspera_(filas) {
+  if (!Array.isArray(filas) || !filas.length || filas.length > 500) return '{"error":"espera"}';
+  var cerrojo = LockService.getScriptLock();
+  cerrojo.waitLock(20000);
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet(), h = ss.getSheetByName(PESTANA_ESPERA);
+    if (!h) {
+      h = ss.insertSheet(PESTANA_ESPERA);
+      h.appendRow(['Fecha (Madrid)', 'Email', 'Le encajaría', 'Idioma', 'Desde']);
+      h.setFrozenRows(1);
+      h.getRange(1, 1, 1, 5).setFontWeight('bold');
+    }
+    var ya = {}, n = h.getLastRow();
+    if (n > 1) h.getRange(2, 2, n - 1, 1).getValues().forEach(function (r) { ya[String(r[0]).toLowerCase()] = 1; });
+    var nuevas = [];
+    filas.forEach(function (f) {
+      var email = String(f && f.email || '').trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 120 || ya[email]) return;
+      ya[email] = 1;
+      var fecha = new Date(f.t); if (isNaN(fecha)) fecha = new Date();
+      nuevas.push([Utilities.formatDate(fecha, 'Europe/Madrid', 'yyyy-MM-dd HH:mm'), celda_(email), INTERES_ESPERA[f.interes] || '',
+        f.idioma === 'en' ? 'Inglés' : 'Español', celda_(String(f.desde || '').slice(0, 20))]);
+    });
+    if (nuevas.length) h.getRange(h.getLastRow() + 1, 1, nuevas.length, 5).setValues(nuevas);
+    return '{"ok":true,"n":' + nuevas.length + '}';
+  } finally { cerrojo.releaseLock(); }
 }
 
 function emailAviso_(a, hoja) {

@@ -20,12 +20,14 @@
     telegram: 'Telegram', buscadores: 'Otros buscadores', chatgpt: 'Asistentes (ChatGPT…)', otros: 'Otras webs', directo: 'Directo, WhatsApp o app' };
   var LISTAS = { carretera: 'Paradas de carretera', portugal: 'Portugal', italia: 'Italia' };
   var EVENTOS = [['compartir', 'Fichas compartidas'], ['favorito', 'Favoritos añadidos'], ['cerca', '«Cerca de mí»'], ['web', 'Clics a la web del sitio'],
-    ['instalar', 'Instalaciones'], ['aviso', 'Avisos enviados']];
+    ['instalar', 'Instalaciones'], ['guia', 'Guía de instalar abierta'], ['aviso', 'Avisos enviados'], ['plus_ver', 'Lista de espera vista'], ['plus_alta', 'Altas en la lista de espera']];
+  var INTERES = { anual: 'Plan anual', pase: 'Pase para un viaje', nose: 'Aún no lo sabe', '': 'No ha contestado' };
+  var DESDE = { enlace: 'Enlace tabibite.com/#plus', acerca: 'Botón en «Sobre la guía»', provincia: 'Aviso en una provincia', '': 'Otro' };
   var PERIODOS = [['hoy', 'Hoy'], ['ayer', 'Ayer'], ['7', '7 días'], ['28', '28 días'], ['todo', 'Todo']];
   var provNombre = {};
   (window.TB && TB.PROVINCES || []).forEach(function (p) { provNombre[p.code] = p.name; });
 
-  var datos = null, periodo = 'hoy', nombres = {};
+  var datos = null, periodo = 'hoy', nombres = {}, espera = null;
 
   function mensaje(titulo, texto) {
     panel.innerHTML = '<div class="aviso"><h1>' + esc(titulo) + '</h1><p>' + esc(texto) + '</p></div>';
@@ -43,6 +45,9 @@
     return r.json();
   }).then(function (d) {
     datos = d; pintar();
+    // Lista de espera del Plus (aparte: si falla, el resto del panel sigue)
+    fetch('/v1/plus/lista', { headers: { 'X-Clave': clave }, cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (e) { if (e) { espera = e; pintar(); } }, function () { /* sin lista */ });
   }).catch(function (e) {
     if (e.message === 'clave') mensaje('Enlace no válido', 'Ese enlace ya no vale. Ábrelo de nuevo desde el email.');
     else mensaje('No se han podido cargar las métricas', 'Prueba de nuevo en un momento.');
@@ -163,7 +168,7 @@
     var act = datos.actualizado ? new Date(datos.actualizado) : null;
     html += '<p class="nota">' + (act ? 'Actualizado ' + act.toLocaleString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + '. Se recalcula cada hora.' : 'Se recalcula cada hora.') +
       (unDia ? '' : ' En varios días, una persona que vuelve otro día cuenta otra vez.') + '</p>';
-    if (!hayDatos) { panel.innerHTML = html + '<div class="aviso"><h1>Aún no hay datos</h1><p>El primer recuento sale en menos de una hora.</p></div>'; enlazar(); return; }
+    if (!hayDatos) { panel.innerHTML = html + tarjetaEspera() + '<div class="aviso"><h1>Aún no hay datos</h1><p>El primer recuento sale en menos de una hora.</p></div>'; enlazar(); return; }
 
     var fichas = (t.eventos.ficha || 0), maps = (t.eventos.maps || 0);
     var media = t.conDatos ? t.personas / t.conDatos : 0;
@@ -206,12 +211,40 @@
       return '<div class="accion"><span>' + esc(e[1]) + '</span><b>' + n(v) + '</b></div>';
     }).join('') + '</div>', true);
 
-    panel.innerHTML = html + '<div class="rejilla">' + rejilla + '</div>';
+    panel.innerHTML = html + tarjetaEspera() + '<div class="rejilla">' + rejilla + '</div>';
     enlazar(); globoColumnas();
     var ids = topF.concat(topM).map(function (p) { return p[0]; });
     if (ids.some(function (id) { return !(id in nombres); })) pedirNombres(ids).then(pintar);
   }
+  /* ---------- Lista de espera de TabiBite Plus ---------- */
+  function tarjetaEspera() {
+    if (!espera) return '';
+    var f = espera.filas || [], total = f.length, semana = menos(hoyMadrid(), 6);
+    var nuevos = f.filter(function (a) { return a.t.slice(0, 10) >= semana; }).length;
+    var porI = {}, porD = {};
+    f.forEach(function (a) { porI[a.interes || ''] = (porI[a.interes || ''] || 0) + 1; var d = DESDE[a.desde] ? a.desde : ''; porD[d] = (porD[d] || 0) + 1; });
+    var filasI = ['anual', 'pase', 'nose', ''].filter(function (k) { return porI[k]; }).map(function (k) { return [k, porI[k], INTERES[k]]; });
+    var filasD = orden(porD, 6).map(function (p) { return [p[0], p[1], DESDE[p[0]]]; });
+    var sinCopiar = Math.max(0, (espera.altas || 0) - (espera.copiadasHoja || 0));
+    var cuerpo = '<div class="kpis" style="margin-bottom:6px"><div class="kpi"><span>Apuntados</span><b>' + n(total) + '</b><small>' + n(nuevos) + ' en los últimos 7 días</small></div></div>' +
+      (sinCopiar ? '<p class="sub">' + (sinCopiar === 1 ? '1 alta aún no está' : n(sinCopiar) + ' altas aún no están') + ' en tu hoja (pestaña «Privada · Lista de espera»): se copian solas cuando la hoja tenga el script nuevo. Aquí no se pierde ninguna.</p>' : '') +
+      (total ? '<div class="rejilla"><div>' + '<p class="sub">Qué les encajaría</p>' + barras(filasI, total, true) + '</div><div><p class="sub">Por dónde se apuntaron</p>' + barras(filasD, total, true) + '</div></div>' +
+        '<p style="margin:14px 0 0"><button type="button" class="salir" id="bajarEspera" style="padding:10px 14px;border:1px solid var(--line);border-radius:12px;color:var(--blue);background:#fff">Descargar los emails (CSV)</button></p>' : '<p class="vacio">Todavía no se ha apuntado nadie.</p>');
+    return '<div style="margin-bottom:12px">' + tarjeta('Lista de espera de TabiBite Plus', 'Desde el principio, sin repetidos. Los emails solo los ves tú.', cuerpo, true) + '</div>';
+  }
+  function bajarEspera() {
+    var csv = '\ufeffFecha;Email;Le encajaría;Idioma;Desde\r\n' + (espera.filas || []).map(function (a) {
+      var fecha = new Date(a.t).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+      return [fecha, a.email, INTERES[a.interes || ''], a.idioma === 'en' ? 'Inglés' : 'Español', DESDE[a.desde] || a.desde || '']
+        .map(function (v) { v = String(v).replace(/"/g, '""'); return /[;"\r\n]/.test(v) || /^[=+\-@]/.test(v) ? '"' + (/^[=+\-@]/.test(v) ? "'" : '') + v + '"' : v; }).join(';');
+    }).join('\r\n');
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'TabiBite_lista_de_espera_' + hoyMadrid() + '.csv';
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
   function enlazar() {
+    var b = document.getElementById('bajarEspera'); if (b) b.addEventListener('click', bajarEspera);
     panel.querySelectorAll('.periodos button').forEach(function (b) {
       b.addEventListener('click', function () { periodo = b.getAttribute('data-p'); pintar(); });
     });

@@ -929,16 +929,69 @@
 
   /* ---------- Instalación (PWA) ---------- */
   var deferredPrompt = null;
+  function enApp() { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; }
+  function plataforma() {
+    var u = navigator.userAgent || '';
+    if (/iPhone|iPad|iPod/i.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1)) return 'ios';
+    if (/Android/i.test(u)) return 'android';
+    return 'pc';
+  }
+  // Botones dibujados dentro de los pasos: {more}, {share}… (el texto va escapado; solo se añaden estos trozos)
+  function tecla(ic, txt, cls) {
+    return '<span class="tecla' + (cls ? ' ' + cls : '') + '">' + (ic ? '<svg aria-hidden="true"><use href="#' + ic + '"/></svg>' : '') + (txt ? '<span>' + esc(txt) + '</span>' : '') + '</span>';
+  }
+  function conTeclas(k) {
+    var T = {
+      web: '<b class="inst-web">tabibite.com</b>',
+      more: tecla('i-more', '', 'redonda'), kebab: tecla('i-kebab', '', 'redonda'), menu: tecla('i-menu', '', 'redonda'),
+      share: tecla('i-share-ios', t('inst.k.share')), shareIc: tecla('i-share-ios', '', 'redonda'),
+      add: tecla('i-addsq', t('inst.k.add')), webapp: tecla('i-toggle', t('inst.k.webapp'), 'interruptor'), anadir: tecla('', t('inst.k.anadir'), 'azul'),
+      instalarApp: tecla('i-install', t('inst.k.instalarApp')), instalar: tecla('', t('inst.k.instalar'), 'azul'), instIc: tecla('i-install', '', 'redonda')
+    };
+    return esc(t(k)).replace(/\{(\w+)\}/g, function (m, x) { return T[x] || m; });
+  }
+  var PASOS = {
+    ios: [['inst.ios1', 'inst.ios1n'], ['inst.ios2', 'inst.ios2n'], ['inst.ios3'], ['inst.ios4', 'inst.fin']],
+    android: [['inst.and1', 'inst.and1n'], ['inst.and2'], ['inst.and3', 'inst.and3n'], ['inst.and4', 'inst.fin']],
+    pc: [['inst.pc1', 'inst.pc1n'], ['inst.pc2']]
+  };
+  var NOTA = { ios: 'inst.iosNota', android: 'inst.andNota', pc: 'inst.pcNota' };
+  var instP = '';
+  function pintarInstalar(p) {
+    instP = p;
+    document.querySelectorAll('#instSeg button').forEach(function (b) { var on = b.dataset.p === p; b.setAttribute('aria-selected', on); b.classList.toggle('on', on); });
+    $('#instPasos').innerHTML = PASOS[p].map(function (x) {
+      return '<li><p>' + conTeclas(x[0]) + '</p>' + (x[1] ? '<small>' + conTeclas(x[1]) + '</small>' : '') + '</li>';
+    }).join('');
+    $('#instNota').innerHTML = conTeclas(NOTA[p]); $('#instNota').hidden = false;
+    // El botón de una sola vez (Chrome y Edge lo permiten) solo en Android y ordenador
+    $('#instAhora').hidden = !(deferredPrompt && p !== 'ios' && p === plataforma());
+  }
+  function abrirInstalar(desde) {
+    var ya = enApp();
+    $('#instYa').hidden = !ya;
+    ['#instSeg', '#instPasos', '#instNota'].forEach(function (s) { $(s).hidden = ya; });
+    if (ya) $('#instAhora').hidden = true; else pintarInstalar(plataforma());
+    openModal('#instalarModal');
+    medir('guia', { d: desde || '' });
+  }
+  function instalarYa() {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.finally(function () { deferredPrompt = null; $('#btnInstall').hidden = plataforma() !== 'ios'; if (!$('#instalarModal').hidden) pintarInstalar(instP); });
+  }
   function setupInstall() {
-    var standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-    if (standalone) return;
-    var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    if (ios) $('#btnInstall').hidden = false;
-    window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferredPrompt = e; $('#btnInstall').hidden = false; });
-    $('#btnInstall').addEventListener('click', function () {
-      if (deferredPrompt) { deferredPrompt.prompt(); deferredPrompt.userChoice.finally(function () { deferredPrompt = null; $('#btnInstall').hidden = true; }); }
-      else openModal('#iosModal');
-    });
+    if (enApp()) { ['#footInstalar', '#aboutInstalar'].forEach(function (s) { $(s).hidden = true; }); }
+    else {
+      if (plataforma() === 'ios') $('#btnInstall').hidden = false;
+      window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferredPrompt = e; $('#btnInstall').hidden = false; if (!$('#instalarModal').hidden) pintarInstalar(instP); });
+      // Con el botón de una sola vez, directo; si no, la guía paso a paso
+      $('#btnInstall').addEventListener('click', function () { if (deferredPrompt) instalarYa(); else abrirInstalar('cabecera'); });
+      $('#instAhoraBtn').addEventListener('click', instalarYa);
+      $('#instSeg').addEventListener('click', function (e) { var b = e.target.closest('[data-p]'); if (b) pintarInstalar(b.dataset.p); });
+      $('#footInstalar').addEventListener('click', function () { abrirInstalar('pie'); });
+      $('#aboutInstalar').addEventListener('click', function () { abrirInstalar('acerca'); });
+    }
     if ('serviceWorker' in navigator && location.protocol === 'https:') {
       try { navigator.serviceWorker.register('sw.js').catch(function () { /* sin SW */ }); } catch (e) { /* entorno sin SW */ }
       // Versión nueva publicada: se recarga una vez (salvo si hay una ventana abierta, para no perder lo escrito)
@@ -950,11 +1003,54 @@
     }
   }
 
+  /* ---------- Lista de espera de TabiBite Plus ---------- */
+  var plusDesde = '';
+  function pintarLegalPlus() {
+    var P = C.privacidad || {}, cont = P.contacto || C.owner || '';
+    var enlace = P.contactoUrl ? '<a href="' + esc(P.contactoUrl) + '" target="_blank" rel="noopener">' + esc(cont) + '</a>' : esc(cont);
+    $('#plusLegal').innerHTML = esc(t('plus.legal')).replace('{resp}', esc(P.responsable || C.owner || '')).replace('{contacto}', enlace);
+  }
+  function plusApuntado() { try { return localStorage.getItem('tb_plus') === '1'; } catch (e) { return false; } }
+  function plusHecho(txt) { $('#plusForm').hidden = true; $('#plusOkTxt').textContent = txt; $('#plusOk').hidden = false; }
+  function plusEnviando(si) { var b = $('#plusEnviar'); b.disabled = si; b.firstElementChild.textContent = t(si ? 'plus.enviando' : 'plus.enviar'); }
+  function plusForm() {
+    var f = $('#plusForm'); f.reset(); f.hidden = false; $('#plusOk').hidden = true; $('#plusError').hidden = true; plusEnviando(false);
+    if (isDesktop()) f.elements.email.focus();
+  }
+  function abrirPlus(desde) {
+    plusDesde = desde || '';
+    pintarLegalPlus();
+    if (plusApuntado()) plusHecho(t('plus.ya')); else plusForm();
+    openModal('#plusModal');
+    medir('plus_ver', { d: plusDesde });
+  }
+  function errorPlus(msg) { var b = $('#plusError'); b.textContent = msg; b.hidden = false; }
+  function enviarPlus(e) {
+    e.preventDefault();
+    var f = $('#plusForm'), email = String(f.elements.email.value || '').trim();
+    $('#plusError').hidden = true;
+    if (!/^[^\s@<>"',;]+@[^\s@<>"',;]+\.[a-z]{2,}$/i.test(email) || email.length > 120) { errorPlus(t('plus.faltaEmail')); f.elements.email.focus(); return; }
+    if (!f.elements.consiento.checked) { errorPlus(t('plus.faltaOk')); return; }
+    if (f.elements.web2.value) { plusHecho(t('plus.ok')); return; }   // casilla trampa: solo la rellenan los robots
+    var datos = { email: email, consiento: true, interes: (f.querySelector('input[name=interes]:checked') || {}).value || '',
+      idioma: TB.lang, desde: plusDesde, v: 'espera-1' };
+    plusEnviando(true);
+    TB.Store.plus(datos).then(function () {
+      try { localStorage.setItem('tb_plus', '1'); } catch (x) { /* sin almacenamiento */ }
+      plusHecho(t('plus.ok')); medir('plus_alta', { d: plusDesde });
+    }, function (err) {
+      plusEnviando(false);
+      errorPlus(err && err.limite ? t('plus.limite') : t('plus.fallo'));
+    });
+  }
+
   /* ---------- Rutas por #hash ---------- */
   function handleHash(first) {
     var h = decodeURIComponent((location.hash || '').slice(1));
     if (!h) return false;
     if (h === 'en' || h === 'es') { if (TB.lang !== h) switchLang(); setHash(''); return false; }
+    if (h === 'instalar' || h === 'install') { setHash(''); abrirInstalar('enlace'); return false; }
+    if (h === 'plus') { setHash(''); abrirPlus('enlace'); return false; }
     if (h.indexOf('r-') === 0 && h.length > 2) {
       if (!isDesktop()) setView('map');
       openDetail(h.slice(2), { fly: true });
@@ -1036,6 +1132,10 @@
       if (!visto) setTimeout(mostrarTarjeta, 40000);
     }
     $('#aboutSuggest').addEventListener('click', function () { abrirAviso('nuevo'); });
+    $('#plusForm').addEventListener('submit', enviarPlus);
+    $('#plusOtro').addEventListener('click', plusForm);
+    $('#aboutPlus').hidden = !C.esperaVisible;
+    $('#aboutPlus').addEventListener('click', function () { abrirPlus('acerca'); });
     $('#avisoForm').addEventListener('submit', enviarAviso);
     $('#avisoTipos').addEventListener('change', function () { pintarAviso(); $('#avisoError').hidden = true; });
     $('#avisoValora').addEventListener('change', function () { $('#avisoError').hidden = true; });
@@ -1108,6 +1208,8 @@
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncLayout);
     bind();
     setupInstall();
+    // La guía de instalación y la lista de espera no necesitan la lista: se abren en cuanto carga la página
+    if (/^#(instalar|install|plus)$/.test(location.hash)) handleHash(true);
     var mapP = TB.Map.init({
       container: 'map', desktop: isDesktop(), getPadding: mapPadding,
       isFav: function (id) { return S.favs.has(id); },

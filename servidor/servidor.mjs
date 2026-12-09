@@ -72,6 +72,102 @@ async function enviarEnlaceMetricas() {
   } catch (e) { console.error('métricas: no pude enviar el enlace', e.message); }
 }
 
+/* ---------- Lista de espera de TabiBite Plus ----------
+   La web manda email + consentimiento + una pregunta. Se guarda en este servidor (una línea por alta, nunca se borra
+   nada al actualizar el código) y, cada 10 minutos, se copia a la pestaña privada «Privada · Lista de espera» de la hoja
+   (cuando la hoja tenga el script nuevo; mientras, se queda aquí y se reintenta). Pablo la ve en su panel de métricas. */
+const ESPERA_DIR = DATOS + '/espera';
+const ESPERA = ESPERA_DIR + '/altas.jsonl';
+const ESPERA_ENVIADAS = ESPERA_DIR + '/enviadas';
+const INTERES = ['anual', 'pase', 'nose'];
+const limitesEspera = new Map();
+function dentroLimiteEspera(ip) {
+  const ahora = Date.now(), h = 3600000;
+  let v = limitesEspera.get(ip);
+  if (!v || ahora - v.desde > h) { v = { desde: ahora, n: 0 }; limitesEspera.set(ip, v); }
+  v.n++;
+  if (limitesEspera.size > 5000) for (const [k, x] of limitesEspera) if (ahora - x.desde > h) limitesEspera.delete(k);
+  return v.n <= (+E.LIM_ESPERA || 30);   // holgado: en el móvil mucha gente comparte IP
+}
+function limpiarAlta(d) {
+  if (!d || typeof d !== 'object') return null;
+  const email = String(d.email || '').trim().toLowerCase();
+  if (email.length > 120 || !/^[^\s@<>"',;]+@[^\s@<>"',;]+\.[a-z]{2,}$/i.test(email)) return null;
+  if (d.consiento !== true) return null;
+  return {
+    t: new Date().toISOString(), email,
+    interes: INTERES.includes(d.interes) ? d.interes : '',
+    idioma: d.idioma === 'en' ? 'en' : 'es',
+    desde: String(d.desde || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 20),
+    v: String(d.v || '').replace(/[^a-z0-9-]/gi, '').slice(0, 20)
+  };
+}
+async function altaEspera(req, res) {
+  const cab = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
+  const h = req.headers, origen = origenDe(h, permitidos);
+  if (!origen || !permitidos.includes(origen)) { res.writeHead(403, cab); return res.end('{"error":"origen"}'); }
+  cab['Access-Control-Allow-Origin'] = origen; cab['Vary'] = 'Origin';
+  if (!dentroLimiteEspera(claveIP(h['x-real-ip'] || req.socket.remoteAddress))) { res.writeHead(429, Object.assign({ 'Retry-After': '3600' }, cab)); return res.end('{"error":"limite"}'); }
+  let d;
+  try { d = JSON.parse((await leerCuerpo(req, 2000)).toString('utf8')); }
+  catch (e) { res.writeHead(400, cab); return res.end('{"error":"formato"}'); }
+  // Casilla trampa: solo la rellenan los robots. Se les dice que sí y no se guarda nada.
+  if (d && d.web2) { res.writeHead(200, cab); return res.end('{"ok":true}'); }
+  const alta = limpiarAlta(d);
+  if (!alta) { res.writeHead(400, cab); return res.end('{"error":"datos"}'); }
+  try {
+    await fs.mkdir(ESPERA_DIR, { recursive: true, mode: 0o700 });
+    await fs.appendFile(ESPERA, JSON.stringify(alta) + '\n', { mode: 0o600 });
+  } catch (e) { console.error('lista de espera:', e.message); res.writeHead(503, cab); return res.end('{"error":"guardar"}'); }
+  res.writeHead(200, cab); res.end('{"ok":true}');
+}
+async function leerAltas() {
+  let txt = '';
+  try { txt = await fs.readFile(ESPERA, 'utf8'); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  return txt.split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch (e) { return null; } }).filter(Boolean);
+}
+// Para el panel privado: la lista sin repetidos (si alguien se apunta dos veces, cuenta una, como en la hoja)
+async function listaEspera(req, res) {
+  const cab = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' };
+  if (!E.METRICAS_CLAVE) { res.writeHead(503, cab); return res.end('{"error":"sin-clave"}'); }
+  if (!mismaClave(req.headers['x-clave'], E.METRICAS_CLAVE)) {
+    await new Promise(r => setTimeout(r, 800)); res.writeHead(401, cab); return res.end('{"error":"clave"}');
+  }
+  const porEmail = new Map(), todas = await leerAltas();
+  for (const a of todas) {
+    const p = porEmail.get(a.email);
+    porEmail.set(a.email, p ? Object.assign({}, p, { interes: p.interes || a.interes }) : a);   // como en la hoja: vale la primera alta
+  }
+  let enviadas = 0;
+  try { enviadas = +(await fs.readFile(ESPERA_ENVIADAS, 'utf8')) || 0; } catch (e) { /* aún ninguna */ }
+  const filas = [...porEmail.values()].sort((a, b) => a.t < b.t ? -1 : 1);
+  res.writeHead(200, cab); res.end(JSON.stringify({ filas, altas: todas.length, copiadasHoja: enviadas }));
+}
+// Copia a la hoja las altas nuevas (solo el proceso principal, cada 10 minutos). Si la hoja aún no tiene el script
+// nuevo, contesta que no y se reintenta en la siguiente vuelta: aquí no se pierde nada.
+let avisadoHojaEspera = false;
+async function volcarEspera() {
+  if (!env.HOJA_URL) return;
+  let todas; try { todas = await leerAltas(); } catch (e) { return; }
+  let hechas = 0;
+  try { hechas = +(await fs.readFile(ESPERA_ENVIADAS, 'utf8')) || 0; } catch (e) { /* ninguna */ }
+  if (todas.length <= hechas) return;
+  const lote = todas.slice(hechas, hechas + 300).map(a => ({ t: a.t, email: a.email, interes: a.interes, idioma: a.idioma, desde: a.desde }));
+  try {
+    const r = await fetch(env.HOJA_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, redirect: 'follow',
+      body: JSON.stringify({ clave: env.HOJA_CLAVE || '', espera: lote }) });
+    const txt = await r.text();
+    if (txt.indexOf('"ok":true') < 0) {
+      if (!avisadoHojaEspera) { console.log('lista de espera: la hoja aún no la recoge (falta pegar el script nuevo); se queda guardada aquí'); avisadoHojaEspera = true; }
+      return;
+    }
+    const tmp = ESPERA_ENVIADAS + '.tmp';
+    await fs.writeFile(tmp, String(hechas + lote.length), { mode: 0o600 }); await fs.rename(tmp, ESPERA_ENVIADAS);
+    console.log('lista de espera: ' + lote.length + ' altas copiadas a la hoja');
+    avisadoHojaEspera = false;
+  } catch (e) { console.error('lista de espera: no pude copiarla a la hoja', e.message); }
+}
+
 async function bloqueo() {
   try { return JSON.parse(await fs.readFile(DATOS + '/bloqueo.json', 'utf8')); } catch (e) { return null; }
 }
@@ -85,6 +181,8 @@ const servidor = http.createServer(async (req, res) => {
       res.writeHead(204, { 'Cache-Control': 'no-store' }); return res.end();
     }
     if (camino === '/v1/metricas' && req.method === 'GET') return await metricas(req, res);
+    if (camino === '/v1/plus' && req.method === 'POST') return await altaEspera(req, res);
+    if (camino === '/v1/plus/lista' && req.method === 'GET') return await listaEspera(req, res);
     const h = req.headers;
     const cab = new Headers();
     for (const [k, v] of Object.entries(h)) {
@@ -125,6 +223,7 @@ servidor.headersTimeout = 70000;
 
 async function copiar() {
   try { await portero.scheduled({}, env, ctx); } catch (e) { console.error('copia:', e.message); }
+  try { await volcarEspera(); } catch (e) { console.error('lista de espera:', e.message); }
 }
 
 if (process.argv.includes('--copiar-una-vez')) {

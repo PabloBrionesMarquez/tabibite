@@ -191,6 +191,7 @@ button.tag.lista{cursor:pointer;font-family:inherit;line-height:inherit}
 .btn-primary{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:50px;border-radius:14px;background:var(--blue);color:#fff;font-weight:700;font-size:16px;text-decoration:none;box-shadow:0 4px 14px rgba(54,92,226,.3)}
 .btn-primary:hover{background:var(--blue-d)}
 .btn-primary svg{width:20px;height:20px}
+.btn-primary:disabled{opacity:.6;cursor:default}
 .welcome-or{margin:14px 0 8px;font-size:13.5px;color:var(--ink-2)}
 .welcome-provs{display:flex;flex-wrap:wrap;gap:8px}
 .welcome-provs .chip{box-shadow:none}
@@ -320,8 +321,45 @@ button.tag.lista{cursor:pointer;font-family:inherit;line-height:inherit}
 .about-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:14px}
 .about-tip{color:var(--amber);border-color:#f3dcb4;background:var(--amber-50)}
 .about-small{font-size:12.5px}
-.ios-steps{margin:6px 0 4px;padding-left:22px;display:grid;gap:10px;color:var(--ink-2)}
-.inline-ic{width:18px;height:18px;vertical-align:-4px;color:var(--blue)}
+/* Guía de instalación (#instalar) */
+.modal-card.inst-card,.modal-card.plus-card{max-width:480px}
+.inst-sub{margin:-4px 0 14px;color:var(--ink-2);font-size:14.5px}
+.inst-ya{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:6px 0 10px}
+.inst-ya p{margin:0;font-size:16px;font-weight:600}
+.seg{display:flex;gap:2px;padding:3px;margin-bottom:16px;border:1px solid var(--line);border-radius:999px;background:var(--bg)}
+.seg button{flex:1;min-height:38px;border-radius:999px;font:700 14px/1 var(--font);color:var(--ink-3)}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(15,23,42,.16)}
+.inst-ahora{margin-bottom:14px}
+.inst-ahora p{margin:12px 0 0;font-size:13.5px;font-weight:600;color:var(--ink-3)}
+.pasos{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:14px;counter-reset:paso}
+.pasos li{position:relative;padding-left:42px;counter-increment:paso;min-height:30px}
+.pasos li::before{content:counter(paso);position:absolute;left:0;top:-1px;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--blue);color:#fff;font:800 14px/1 var(--font)}
+.pasos p{margin:3px 0 0;font-size:15px;line-height:1.75;color:var(--ink)}
+.pasos small{display:block;margin-top:2px;font-size:13px;line-height:1.6;color:var(--ink-3)}
+.tecla{display:inline-flex;align-items:center;gap:5px;vertical-align:middle;min-height:28px;padding:0 9px;margin:1px 0;border:1px solid var(--line);border-radius:9px;background:#f1f4f8;font-weight:600;font-size:13.5px;line-height:1.2;color:var(--ink);white-space:nowrap}
+.tecla svg{width:17px;height:17px;flex:none}
+.tecla.redonda{width:28px;padding:0;justify-content:center;border-radius:50%}
+.tecla.azul{color:#0a6cff;background:#fff}
+.tecla.interruptor svg{width:27px;height:18px}
+.pasos small .tecla{min-height:24px;font-size:12.5px}
+.pasos small .tecla.redonda{width:24px}
+.pasos small .tecla svg{width:15px;height:15px}
+.inst-web{color:var(--blue-d)}
+.inst-nota{margin:0;padding:10px 12px;border-radius:12px;background:var(--bg);font-size:13px;line-height:1.6;color:var(--ink-2)}
+.inst-nota .tecla{min-height:24px;font-size:12.5px}.inst-nota .tecla.redonda{width:24px}.inst-nota .tecla svg{width:15px;height:15px}
+/* Lista de espera de TabiBite Plus (#plus) */
+.plus-intro{margin:-4px 0 12px;font-size:15px;color:var(--ink)}
+.plus-que{list-style:none;margin:0 0 16px;padding:12px 14px;display:grid;gap:10px;border-radius:14px;background:var(--blue-50)}
+.plus-que li{display:flex;align-items:flex-start;gap:10px;font-size:14px;line-height:1.4;color:var(--ink)}
+.plus-ic{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#fff;color:var(--blue)}
+.plus-ic svg{width:15px;height:15px}
+.plus-interes{margin-bottom:12px}
+.plus-interes legend{font-size:14px}
+.check{display:flex;align-items:flex-start;gap:10px;margin:0 0 14px;font-size:14px;line-height:1.4;color:var(--ink);cursor:pointer}
+.check input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--blue)}
+.plus-legal{margin:12px 0 0;font-size:11.5px;line-height:1.5;color:var(--ink-3)}
+.plus-legal a{color:inherit;font-weight:600}
+.about-plus{color:var(--blue-d);border-color:var(--blue-100);background:var(--blue-50)}
 
 .toast{position:fixed;z-index:60;left:50%;bottom:calc(var(--tabbar) + 16px);transform:translate(-50%,20px);opacity:0;pointer-events:none;background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;font-weight:600;transition:.2s;max-width:calc(100% - 32px)}
 .toast.on{opacity:1;transform:translate(-50%,0)}

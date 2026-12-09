@@ -51,6 +51,11 @@
   <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 11v6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="7.8" r="1.2" fill="currentColor"/></symbol>
   <symbol id="i-car" viewBox="0 0 24 24"><path d="M4 16v-4l2-5h12l2 5v4M4 16h16v3h-3v-3M7 16v3H4v-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="7.5" cy="13" r="1.1" fill="currentColor"/><circle cx="16.5" cy="13" r="1.1" fill="currentColor"/></symbol>
   <symbol id="i-share-ios" viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4M6 11H5v10h14V11h-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-addsq" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 8.5v7M8.5 12h7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-kebab" viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="18.5" r="1.8" fill="currentColor"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4.5 7h15M4.5 12h15M4.5 17h15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-toggle" viewBox="0 0 36 24"><rect x="1" y="3" width="34" height="18" rx="9" fill="#34c759"/><circle cx="26" cy="12" r="7.2" fill="#fff"/></symbol>
+  <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3.5c.6 3.9 2.6 5.9 6.5 6.5-3.9.6-5.9 2.6-6.5 6.5-.6-3.9-2.6-5.9-6.5-6.5 3.9-.6 5.9-2.6 6.5-6.5zM18.5 15.5c.3 1.7 1.1 2.5 2.8 2.8-1.7.3-2.5 1.1-2.8 2.8-.3-1.7-1.1-2.5-2.8-2.8 1.7-.3 2.5-1.1 2.8-2.8z" fill="currentColor"/></symbol>
   <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z" fill="currentColor"/></symbol>
   <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
@@ -114,6 +119,7 @@
         <button class="link" id="btnSuggest" type="button"><svg><use href="#i-plus"/></svg><span data-i18n="suggest">Sugerir un sitio</span></button>
         <a class="link foot-tip" id="footTip" target="_blank" rel="noopener" hidden><svg><use href="#i-beer"/></svg><span data-i18n="tip">Invítame a una caña</span></a>
         <button class="link" id="footOpinar" type="button" hidden><svg><use href="#i-chat"/></svg><span data-i18n="opinar">Opinar sobre la beta</span></button>
+        <button class="link" id="footInstalar" type="button"><svg><use href="#i-install"/></svg><span data-i18n="inst.boton">Instalar en el móvil</span></button>
         <button class="link" id="footAbout"><svg><use href="#i-info"/></svg><span data-i18n="about.title">Sobre la guía</span></button>
         <span id="updated"></span>
       </footer>
@@ -232,6 +238,8 @@
       <button class="btn-sec" id="aboutOpinar" type="button" hidden><svg><use href="#i-chat"/></svg><span data-i18n="opinar">Opinar sobre la beta</span></button>
       <button class="btn-sec" id="aboutSuggest" type="button"><svg><use href="#i-plus"/></svg><span data-i18n="suggest"></span></button>
       <a class="btn-sec about-tip" id="aboutTip" target="_blank" rel="noopener" hidden><svg><use href="#i-beer"/></svg><span data-i18n="tip"></span></a>
+      <button class="btn-sec" id="aboutInstalar" type="button"><svg><use href="#i-install"/></svg><span data-i18n="inst.boton">Instalar en el móvil</span></button>
+      <button class="btn-sec about-plus" id="aboutPlus" type="button" hidden><svg><use href="#i-sparkle"/></svg><span data-i18n="plus.boton">TabiBite Plus</span></button>
     </div>
     <p class="about-small" id="aboutThanks" hidden></p>
     <p class="about-small" id="aboutStats"></p>
@@ -241,7 +249,7 @@
   </div>
 </div>
 
-<!-- Instalar en iPhone -->
+<!-- Avisos, sugerencias y opiniones -->
 <div class="modal" id="avisoModal" role="dialog" aria-modal="true" aria-labelledby="avisoTitle" hidden>
   <div class="modal-card aviso-card">
     <div class="modal-head">
@@ -303,17 +311,65 @@
   </div>
 </div>
 
-<div class="modal" id="iosModal" role="dialog" aria-modal="true" aria-labelledby="iosTitle" hidden>
-  <div class="modal-card">
+<!-- Guía de instalación (tabibite.com/#instalar): elige sola iPhone, Android u ordenador -->
+<div class="modal" id="instalarModal" role="dialog" aria-modal="true" aria-labelledby="instTitle" hidden>
+  <div class="modal-card inst-card">
     <div class="modal-head">
-      <h2 id="iosTitle" data-i18n="ios.title"></h2>
+      <h2 id="instTitle" data-i18n="inst.title">Instala TabiBite en tu móvil</h2>
       <button class="icon-btn" data-close data-i18n-aria="close"><svg><use href="#i-x"/></svg></button>
     </div>
-    <ol class="ios-steps">
-      <li><span data-i18n="ios.1"></span> <svg class="inline-ic"><use href="#i-share-ios"/></svg></li>
-      <li data-i18n="ios.2"></li>
-      <li data-i18n="ios.3"></li>
-    </ol>
+    <p class="inst-sub" data-i18n="inst.sub"></p>
+    <div class="inst-ya" id="instYa" hidden>
+      <span class="aviso-ok-ic"><svg aria-hidden="true"><use href="#i-check"/></svg></span>
+      <p data-i18n="inst.ya"></p>
+    </div>
+    <div class="seg" id="instSeg" role="tablist">
+      <button type="button" role="tab" data-p="ios">iPhone</button>
+      <button type="button" role="tab" data-p="android">Android</button>
+      <button type="button" role="tab" data-p="pc" data-i18n="inst.pc">Ordenador</button>
+    </div>
+    <div class="inst-ahora" id="instAhora" hidden>
+      <button class="btn-primary" id="instAhoraBtn" type="button"><svg aria-hidden="true"><use href="#i-install"/></svg><span data-i18n="inst.ahora">Instalar ahora</span></button>
+      <p data-i18n="inst.aMano"></p>
+    </div>
+    <ol class="pasos" id="instPasos"></ol>
+    <p class="inst-nota" id="instNota" hidden></p>
+  </div>
+</div>
+
+<!-- Lista de espera de TabiBite Plus (tabibite.com/#plus) -->
+<div class="modal" id="plusModal" role="dialog" aria-modal="true" aria-labelledby="plusTitle" hidden>
+  <div class="modal-card plus-card">
+    <div class="modal-head">
+      <h2 id="plusTitle" data-i18n="plus.title">TabiBite Plus</h2>
+      <button class="icon-btn" data-close data-i18n-aria="close"><svg><use href="#i-x"/></svg></button>
+    </div>
+    <form id="plusForm" novalidate>
+      <p class="plus-intro" data-i18n="plus.intro"></p>
+      <ul class="plus-que">
+        <li><span class="plus-ic"><svg aria-hidden="true"><use href="#i-pin"/></svg></span><span data-i18n="plus.q1"></span></li>
+        <li><span class="plus-ic"><svg aria-hidden="true"><use href="#i-globe"/></svg></span><span data-i18n="plus.q2"></span></li>
+        <li><span class="plus-ic"><svg aria-hidden="true"><use href="#i-star"/></svg></span><span data-i18n="plus.q3"></span></li>
+      </ul>
+      <label class="campo"><span data-i18n="plus.email">Tu email</span><input name="email" type="email" maxlength="120" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false"></label>
+      <fieldset class="aviso-tipos plus-interes">
+        <legend data-i18n="plus.interes">¿Qué te encajaría más? (opcional)</legend>
+        <label class="aviso-tipo"><input type="radio" name="interes" value="anual"><span data-i18n="plus.anual">Un plan anual</span></label>
+        <label class="aviso-tipo"><input type="radio" name="interes" value="pase"><span data-i18n="plus.pase">Un pase para un viaje</span></label>
+        <label class="aviso-tipo"><input type="radio" name="interes" value="nose"><span data-i18n="plus.nose">Aún no lo sé</span></label>
+      </fieldset>
+      <label class="check"><input type="checkbox" name="consiento"><span data-i18n="plus.consiento"></span></label>
+      <label class="trampa" aria-hidden="true">No rellenar<input name="web2" tabindex="-1" autocomplete="off"></label>
+      <p class="aviso-error" id="plusError" role="alert" hidden></p>
+      <button class="btn-primary" type="submit" id="plusEnviar"><span data-i18n="plus.enviar">Apuntarme</span></button>
+      <p class="plus-legal" id="plusLegal"></p>
+    </form>
+    <div class="aviso-ok" id="plusOk" hidden>
+      <span class="aviso-ok-ic"><svg aria-hidden="true"><use href="#i-check"/></svg></span>
+      <p id="plusOkTxt"></p>
+      <button class="link" type="button" id="plusOtro" data-i18n="plus.otro">Apuntar otro email</button>
+      <button class="btn-sec" type="button" data-close><span data-i18n="close">Cerrar</span></button>
+    </div>
   </div>
 </div>
 
