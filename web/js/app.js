@@ -124,6 +124,16 @@
       return TB.Store.sitio(id).then(function (r) { if (r) { indexar([r]); guardarFav(r); } }, function () { /* se intentará otra vez */ });
     }));
   }
+  function cambiarId(viejo, r) {
+    if (!S.favs.has(viejo)) return;
+    S.favs.delete(viejo); S.favs.add(r.id); saveFavs(); quitarFav(viejo); guardarFav(r);
+  }
+  // Favoritos guardados con los enlaces de antes del lanzamiento: se pasan a los fijos (una vez, poco a poco)
+  function migrarFavs() {
+    Array.from(S.favs).filter(function (id) { return id.indexOf('--') < 0; }).slice(0, 40).forEach(function (id) {
+      TB.Store.sitio(id).then(function (r) { if (r && r.id !== id) { indexar([r]); cambiarId(id, r); } }, function () { /* otra vez será */ });
+    });
+  }
   function guardarFav(r) { var snap = favSnapshots(); snap[r.id] = TB.Datos.tarjeta(r); lsSet('tb_fav_recs', snap); }
   function quitarFav(id) { var snap = favSnapshots(); delete snap[id]; lsSet('tb_fav_recs', snap); }
 
@@ -374,6 +384,13 @@
     return '<div class="cerca-head"><h4>' + esc(t('cerca.titulo', { lugar: L })) + '</h4><p>' +
       esc(tot > S.cercaN ? t('cerca.sub', { n: S.cercaN, lugar: L }) : t('cerca.subTodo', { km: km, lugar: L })) + '</p></div>';
   }
+  // Desde el lanzamiento, en cada provincia: cuántos sitios más hay en TabiBite Plus (solo el número, nunca cuáles)
+  function avisoPlus() {
+    var pl = S.summary && S.summary.plus, n = pl && pl.provs && S.prov ? pl.provs[S.prov] || 0 : 0;
+    if (S.scope !== 'prov' || n < 3) return '';
+    return '<button class="plus-aviso" type="button" data-act="plus"><span class="plus-ic"><svg aria-hidden="true"><use href="#i-sparkle"/></svg></span>' +
+      '<span class="plus-aviso-txt">' + esc(t('plus.aviso', { n: TB.fmtInt(n), prov: provByCode(S.prov).name })) + '</span><b>' + esc(t('plus.avisoBtn')) + '</b></button>';
+  }
   function renderList(more) {
     var list = $('#list'), n = S.results.length, textN = n - S.cercaN;
     if (!more) { S.shown = 0; list.innerHTML = ''; if (!isDesktop()) $('#listPane').scrollTop = 0; }
@@ -399,6 +416,7 @@
       return;
     }
     var slice = S.results.slice(S.shown, S.shown + PAGE), desde = S.shown;
+    if (!more) list.insertAdjacentHTML('beforeend', avisoPlus());
     list.insertAdjacentHTML('beforeend', slice.map(function (x, j) { return (S.cercaN && desde + j === textN ? cercaHead(textN) : '') + cardHtml(x); }).join(''));
     S.shown += slice.length;
   }
@@ -406,6 +424,7 @@
     var act = e.target.closest('[data-act]');
     if (act && act.dataset.act === 'reset') { resetFilters(); applyFilters(); fitAll(); return; }
     if (act && act.dataset.act === 'sugerir') { abrirAviso('nuevo', null, { nombre: S.q }); return; }
+    if (act && act.dataset.act === 'plus') { abrirPlus('provincia'); return; }
     if (act && act.dataset.act === 'sugerirLugar') { abrirAviso('nuevo', null, { localidad: S.lugar ? S.lugar.nombre : S.q }); return; }
     var card = e.target.closest('.card'); if (!card) return;
     var id = card.dataset.id;
@@ -446,8 +465,12 @@
     o = o || {};
     var r = S.byId[id];
     if (!r) {
-      TB.Store.sitio(id).then(function (rec) { if (rec) { indexar([rec]); openDetail(id, o); } else toast(t('toast.notFound')); },
-        function (e) { toast(t(e && e.limite ? 'toast.limit' : 'toast.loadErr')); });
+      TB.Store.sitio(id).then(function (rec) {
+        if (!rec) { toast(t('toast.notFound')); return; }
+        indexar([rec]);
+        if (rec.id !== id) cambiarId(id, rec);   // enlace de antes o con el nombre cambiado: se usa el de ahora
+        openDetail(rec.id, o);
+      }, function (e) { toast(t(e && e.limite ? 'toast.limit' : 'toast.loadErr')); });
       return;
     }
     if (r._parcial && !o.refresh) {
@@ -654,7 +677,9 @@
   }
   function openListsModal() {
     var c = counts();
-    $('#listsGrid').innerHTML = SPECIAL.filter(function (k) { return c.coll[k]; }).map(function (k) {
+    var pronto = (S.summary && S.summary.pronto) || [];
+    $('#listsGrid').innerHTML = SPECIAL.filter(function (k) { return c.coll[k] || pronto.indexOf(k) >= 0; }).map(function (k) {
+      if (!c.coll[k]) return '<div class="coll-btn prem pronto" aria-disabled="true"><span class="coll-name"><svg><use href="#' + FLAG[k] + '"/></svg>' + esc(collLabel(k)) + '</span><small>' + esc(t('pronto')) + '</small></div>';
       return '<button class="coll-btn prem" data-coll="' + k + '"><span class="coll-name"><svg><use href="#' + FLAG[k] + '"/></svg>' + esc(collLabel(k)) + '</span><small>' + esc(nSites(c.coll[k] || 0)) + '</small></button>';
     }).join('');
     openModal('#listsModal');
@@ -721,7 +746,7 @@
     $('#aboutThanks').textContent = t('about.thanks', { n: TB.fmtInt(people) });
     var extra = (sum.colls.portugal ? t('about.andPT') : '') + (sum.colls.italia ? t('about.andIT') : '');
     $('#aboutStats').textContent = t('about.stats', { n: TB.fmtInt(sum.total), p: sum.nprovs, extra: extra });
-    $('#aboutBeta').hidden = !C.showBeta;
+    $('#aboutBeta').hidden = !C.showBeta || TB.vista25;
   }
 
   /* ---------- Búsqueda con sugerencias ---------- */
@@ -910,7 +935,7 @@
     bn.textContent = m ? m[2] : nm;
     if (m) { var a = document.createElement('span'); a.className = 'brand-a'; a.textContent = m[1]; bn.insertBefore(a, bn.firstChild); }
     document.querySelectorAll('#langSwitch button').forEach(function (b) { var on = b.dataset.lang === TB.lang; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
-    $('#betaBadge').hidden = !C.showBeta;
+    $('#betaBadge').hidden = !C.showBeta || TB.vista25;
     var note = (C.demoData ? t('demo') : '') + (C.previewNote && S.mapMode && S.mapMode !== 'tiles' ? t('demoPreview') : '');
     $('#demoNote').textContent = note.trim();
     $('#demoNote').hidden = !note.trim();
@@ -1051,6 +1076,7 @@
     if (h === 'en' || h === 'es') { if (TB.lang !== h) switchLang(); setHash(''); return false; }
     if (h === 'instalar' || h === 'install') { setHash(''); abrirInstalar('enlace'); return false; }
     if (h === 'plus') { setHash(''); abrirPlus('enlace'); return false; }
+    if (h === 'vista-25' || h === 'vista-beta') { location.reload(); return false; }   // lo aplica store.js al cargar
     if (h.indexOf('r-') === 0 && h.length > 2) {
       if (!isDesktop()) setView('map');
       openDetail(h.slice(2), { fly: true });
@@ -1122,7 +1148,7 @@
     $('#avisoIrNuevo').addEventListener('click', function () { abrirAviso('nuevo'); });
     ['#footOpinar', '#aboutOpinar', '#betaCardOpinar'].forEach(function (s) { $(s).addEventListener('click', function () { abrirAviso('opinion'); }); });
     $('#betaCardX').addEventListener('click', yaOpinado);
-    if (C.opiniones) {
+    if (C.opiniones && !TB.vista25) {
       $('#footOpinar').hidden = false; $('#aboutOpinar').hidden = false;
       var visto = false; try { visto = localStorage.getItem('tb_beta_card') === '1'; } catch (e) {}
       var mostrarTarjeta = function () {   // cuando no haya nada abierto encima
@@ -1134,7 +1160,10 @@
     $('#aboutSuggest').addEventListener('click', function () { abrirAviso('nuevo'); });
     $('#plusForm').addEventListener('submit', enviarPlus);
     $('#plusOtro').addEventListener('click', plusForm);
-    $('#aboutPlus').hidden = !C.esperaVisible;
+    $('#aboutPlus').hidden = !(C.esperaVisible || TB.vista25);
+    var bv = $('#aboutVista');
+    bv.hidden = TB.lanzado; bv.firstElementChild.setAttribute('data-i18n', TB.vista25 ? 'vista.beta' : 'vista.25');
+    bv.addEventListener('click', function () { location.hash = TB.vista25 ? 'vista-beta' : 'vista-25'; });
     $('#aboutPlus').addEventListener('click', function () { abrirPlus('acerca'); });
     $('#avisoForm').addEventListener('submit', enviarAviso);
     $('#avisoTipos').addEventListener('change', function () { pintarAviso(); $('#avisoError').hidden = true; });
@@ -1235,6 +1264,7 @@
     });
     Promise.all([mapP, dataP]).then(function () {
       if (!S.summary) return;
+      if (S.summary.lanzado) setTimeout(migrarFavs, 4000);
       var routed = handleHash(true);
       if (!routed || /^#?r-/.test(location.hash)) applyFilters();
       if (!routed) updatePills();

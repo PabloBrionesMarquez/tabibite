@@ -5,8 +5,23 @@
 (function () {
   'use strict';
   var TB = window.TB, C = TB.CONFIG;
+
+  // Lanzamiento: desde la hora de CONFIG.lanzamiento, o antes con tabibite.com/#vista-25 (vista previa; #vista-beta la quita).
+  // En esa vista el servidor manda la web del lanzamiento (?v=25): sin pendientes ni listas «Muy pronto».
+  (function () {
+    var h = location.hash, k = 'tb_vista';
+    try { if (h === '#vista-25') localStorage.setItem(k, '25'); if (h === '#vista-beta') localStorage.removeItem(k); } catch (e) { /* sin almacenamiento */ }
+    if ((h === '#vista-25' || h === '#vista-beta') && history.replaceState) history.replaceState(null, '', location.pathname + location.search);
+    var t = Date.parse(C.lanzamiento || ''), previa = false;
+    try { previa = localStorage.getItem(k) === '25'; } catch (e) { /* sin almacenamiento */ }
+    TB.lanzado = !isNaN(t) && Date.now() >= t;
+    TB.vista25 = TB.lanzado || previa;
+    // Que Google no la guarde hasta el lanzamiento (Google lee esta etiqueta aunque la ponga el JavaScript)
+    if (!TB.lanzado) { var mr = document.createElement('meta'); mr.name = 'robots'; mr.content = 'noindex'; document.head.appendChild(mr); }
+  })();
+
   var remoto = !!C.apiUrl, base = String(C.apiUrl || '').replace(/\/$/, '');
-  var local = null, provs = {}, LS = 'tb_d_', MAXPROV = 12;
+  var local = null, provs = {}, LS = TB.vista25 ? 'tb_d_l_' : 'tb_d_', MAXPROV = 12;
 
   function lsGet(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
@@ -15,6 +30,7 @@
   function pedir(path) {
     var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     var tm = setTimeout(function () { if (ctl) ctl.abort(); }, 12000);
+    if (TB.vista25) path += (path.indexOf('?') >= 0 ? '&' : '?') + 'v=25';
     return fetch(base + path, ctl ? { signal: ctl.signal, credentials: 'omit' } : { credentials: 'omit' }).then(function (r) {
       clearTimeout(tm);
       if (r.status === 429) { var e = new Error('limite'); e.limite = true; e.espera = +r.headers.get('Retry-After') || 600; throw e; }
@@ -29,9 +45,10 @@
       local = fetch(C.sheetCsvUrl || C.localCsvUrl, { cache: 'no-cache' }).then(function (r) {
         if (!r.ok) throw new Error('HTTP ' + r.status); return r.text();
       }).then(function (txt) {
-        var res = TB.parseRestaurants(txt, { hidden: C.hiddenCollections || [], sinPendientes: C.pendientes === false });
+        var res = TB.parseRestaurants(txt, { hidden: C.hiddenCollections || [], sinPendientes: C.pendientes === false && !TB.vista25 });
         if (res.errors.length && window.console) console.warn('[datos]', res.errors.join('\n'));
-        return new TB.Datos.Motor(TB.Datos.preparar(res.records, { newDays: C.newDays }));
+        var m = new TB.Datos.Motor(TB.Datos.preparar(res.records, { newDays: C.newDays }));
+        return TB.vista25 ? TB.Datos.lanzamiento(m, { ocultas: C.pronto || [], newDays: C.newDays }) : m;
       });
       local.catch(function () { local = null; });
     }

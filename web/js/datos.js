@@ -93,6 +93,7 @@
       // Largos (misma posición): 0 nombre · 1 texto · 2 tarjeta
       largos.push([limpio(r._name), limpio(r._text), JSON.stringify(pick(r, TARJETA))].join(CAMPO));
     });
+    if (opts.extra) Object.keys(opts.extra).forEach(function (k) { res[k] = opts.extra[k]; });
     res.personas = Object.keys(personas).length;
     res.nprovs = Object.keys(res.provs).filter(function (k) { return k !== '_'; }).length;
     var secs = ['TB1' + NOM + JSON.stringify(res)];
@@ -163,13 +164,23 @@
     return (this.colTxt[k] = out.length ? JSON.stringify(out) : '');
   };
   Motor.prototype.coleccion = function (k) { var t = this.coleccionTxt(k); return t ? JSON.parse(t) : []; };
+  // Un sitio por su enlace. Si el nombre cambió, vale el código del final («…--código»); los enlaces de antes
+  // (sin código: «nombre-y-pueblo») también se encuentran. Devuelve la ficha con su enlace de ahora.
   Motor.prototype.sitio = function (id) {
     var C = this._c();
-    if (!this.porId) { var m = this.porId = {}; for (var k = 0; k < C.length; k++) m[C[k][0]] = k; }
+    if (!this.porId) {
+      var m = this.porId = {}, cod = this.porCodigo = {}, bas = this.porBase = {};
+      for (var k = 0; k < C.length; k++) {
+        var x = C[k][0], j = x.lastIndexOf('--'); m[x] = k;
+        if (j > 0) { var c = x.slice(j + 2, j + 10), b = x.slice(0, j); if (cod[c] == null) cod[c] = k; if (bas[b] == null) bas[b] = k; }
+      }
+    }
     var i = this.porId[id];
+    if (i == null && id.lastIndexOf('--') > 0) i = this.porCodigo[id.slice(id.lastIndexOf('--') + 2, id.lastIndexOf('--') + 10)];
+    if (i == null && id.indexOf('--') < 0) i = this.porBase[id] != null ? this.porBase[id] : this.porBase[id.replace(/-\d+$/, '')];
     if (i == null) return null;
-    var lista = this.provincia(C[i][1]);
-    for (var j = 0; j < lista.length; j++) if (lista[j].id === id) return lista[j];
+    var real = C[i][0], lista = this.provincia(C[i][1]);
+    for (var q = 0; q < lista.length; q++) if (lista[q].id === real) return lista[q];
     return null;
   };
   // Filtros de la búsqueda (lista, provincia, precio, probados, nuevos, cocinas) sobre los campos cortos
@@ -399,6 +410,36 @@
     return out;
   };
 
+  /* ---------- La web del lanzamiento (desde el 25/12, o antes con tabibite.com/#vista-25) ----------
+     Sale de la de la beta, en el propio servidor: sin pendientes (de ellos solo se dice cuántos hay en cada provincia,
+     para el aviso de TabiBite Plus), sin las listas que aún no salen («Muy pronto») y con enlaces fijos para cada sitio.
+     Se prepara una vez por versión de la hoja y se guarda junto a la de la beta. */
+  function lanzamiento(m, opts) {
+    if (m._lanz) return m._lanz;
+    opts = opts || {};
+    var ocultas = opts.ocultas || [], plus = {}, nPlus = 0, recs = [], vistos = {}, porProv = {}, C = m._c();
+    for (var i = 0; i < C.length; i++) {
+      var code = C[i][1], id = C[i][0];
+      if (!porProv[code]) { porProv[code] = {}; m.provincia(code).forEach(function (o) { porProv[code][o.id] = o; }); }
+      var o = porProv[code][id];
+      if (!o) continue;
+      if (o.pendiente) {
+        if (o.provCode && (o.coleccion === 'espana' || o.coleccion === 'carretera' || !o.coleccion)) { plus[o.provCode] = (plus[o.provCode] || 0) + 1; nPlus++; }
+        continue;
+      }
+      if (ocultas.indexOf(o.coleccion || 'espana') >= 0) continue;
+      var r = hidratar(o);
+      r.id = TB.idEstable(r, vistos);
+      recs.push(r);
+    }
+    var gen = Date.parse(m.resumen.gen);
+    var txt = preparar(recs, { now: isNaN(gen) ? Date.now() : gen, newDays: opts.newDays || 45,
+      extra: { lanzado: true, pronto: ocultas, plus: { total: nPlus, provs: plus } } });
+    m._lanz = new Motor(txt);
+    m.fichas = {};   // las fichas de la beta ya no hacen falta en memoria
+    return m._lanz;
+  }
+
   /* ---------- En la web: de lo que llega a registros completos ---------- */
   function hidratar(o, parcial) {
     var r = {
@@ -440,6 +481,7 @@
   }
 
   TB.Datos = { limpiarAviso: limpiarAviso, unirPestanas: unirPestanas, esPrivada: esPrivada, preparar: preparar, Motor: Motor, hidratar: hidratar, MAX: MAX,
+    lanzamiento: lanzamiento,
     cargarLugares: cargarLugares, RADIO: RADIO,
     huella: huella, rotar: rotar, diaNum: diaNum, tarjeta: function (r) { return pick(r, TARJETA); } };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -11,6 +11,42 @@
       .toLowerCase().replace(/[^a-z0-9ñ@]+/g, ' ').trim();
   }
   function slug(s) { return norm(s).replace(/@/g, '').trim().replace(/\s+/g, '-').slice(0, 60) || 'x'; }
+
+  /* Enlace fijo de cada sitio: «nombre-y-pueblo--código». El código sale del identificador de Google Maps del enlace
+     (cid, el 0x…:0x… de las fichas o el place_id), así que NO cambia aunque se corrija el nombre o el pueblo.
+     El nombre va delante solo para que el enlace se lea; la web encuentra el sitio por el código.
+     Sin enlace de Maps reconocible, el código sale del nombre y el pueblo (como antes). */
+  function hexADec(h) {
+    var d = [0];
+    for (var i = 0; i < h.length; i++) {
+      var c = parseInt(h.charAt(i), 16);
+      for (var j = 0; j < d.length; j++) { var v = d[j] * 16 + c; d[j] = v % 10; c = Math.floor(v / 10); }
+      while (c) { d.push(c % 10); c = Math.floor(c / 10); }
+    }
+    return d.reverse().join('').replace(/^0+(?=\d)/, '');
+  }
+  function claveMaps(u) {
+    u = String(u || '');
+    var m = u.match(/[?&]cid=(\d{1,25})/);
+    if (m) return 'cid' + m[1].replace(/^0+(?=\d)/, '');
+    m = u.match(/0x[0-9a-f]{1,16}:0x([0-9a-f]{1,16})/i);
+    if (m) return 'cid' + hexADec(m[1].toLowerCase());
+    m = u.match(/(?:place_id[=:]|query_place_id=|!1s)(ChI[A-Za-z0-9_-]{10,})/);
+    if (m) return 'pid' + m[1];
+    m = u.match(/(?:maps\.app\.goo\.gl|goo\.gl\/maps)\/([A-Za-z0-9_-]{4,})/);
+    if (m) return 'url' + m[1];
+    return '';
+  }
+  function fnv(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function codigoSitio(clave) { return ('00000' + fnv(clave).toString(36)).slice(-6) + ('0' + (fnv('tb' + clave) % 1296).toString(36)).slice(-2); }
+  // rec: nombre, localidad, provincia, coleccion, urlMaps. vistos: ids ya dados en esta lista (para los repetidos)
+  function idEstable(rec, vistos) {
+    var base = slug(rec.nombre + ' ' + (rec.localidad || rec.provincia || rec.coleccion || ''));
+    var clave = claveMaps(rec.urlMaps) || ('n' + norm(rec.nombre) + '|' + norm(rec.localidad || rec.provincia || rec.coleccion || ''));
+    var cod = codigoSitio(clave), id = base + '--' + cod, n = 2;
+    if (vistos) { while (vistos[id]) id = base + '--' + cod + (n++); vistos[id] = 1; }
+    return id;
+  }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -354,10 +390,7 @@
       if (rec.web && !/^https?:\/\//i.test(rec.web)) rec.web = /^[\w.-]+\.[a-z]{2,}/i.test(rec.web) ? 'https://' + rec.web : '';
       if (!rec.urlMaps) rec.urlMaps = mapsSearchUrl(rec);
       if (!rec.categorias.length) rec.categorias = deriveCategories(rec.tipoCocina, rec.nombre, rec.quePedir);
-      var base = slug(nombre + ' ' + (rec.localidad || rec.provincia || coleccion)), id = base, n = 2;
-      while (seen[id]) id = base + '-' + (n++);
-      seen[id] = 1;
-      rec.id = id;
+      rec.id = idEstable(rec, seen);
       rec._name = norm(nombre);
       rec._text = textoBusqueda(rec);
       out.push(rec);
@@ -414,7 +447,7 @@
   }
   function fmtInt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, TB.lang === 'en' ? ',' : '.'); }
 
-  TB.norm = norm; TB.slug = slug; TB.esc = esc;
+  TB.norm = norm; TB.slug = slug; TB.esc = esc; TB.idEstable = idEstable; TB.claveMaps = claveMaps;
   TB.parseCSV = parseCSV; TB.toCSV = toCSV; TB.parseCoords = parseCoords;
   TB.parseRestaurants = parseRestaurants; TB.filterRecords = filterRecords; TB.isNew = isNew;
   TB.distanceKm = distanceKm; TB.fmtDistance = fmtDistance; TB.fmtInt = fmtInt; TB.collectionKey = collectionKey;

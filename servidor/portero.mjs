@@ -39,6 +39,42 @@ var window = globalThis;
       .toLowerCase().replace(/[^a-z0-9ñ@]+/g, ' ').trim();
   }
   function slug(s) { return norm(s).replace(/@/g, '').trim().replace(/\s+/g, '-').slice(0, 60) || 'x'; }
+
+  /* Enlace fijo de cada sitio: «nombre-y-pueblo--código». El código sale del identificador de Google Maps del enlace
+     (cid, el 0x…:0x… de las fichas o el place_id), así que NO cambia aunque se corrija el nombre o el pueblo.
+     El nombre va delante solo para que el enlace se lea; la web encuentra el sitio por el código.
+     Sin enlace de Maps reconocible, el código sale del nombre y el pueblo (como antes). */
+  function hexADec(h) {
+    var d = [0];
+    for (var i = 0; i < h.length; i++) {
+      var c = parseInt(h.charAt(i), 16);
+      for (var j = 0; j < d.length; j++) { var v = d[j] * 16 + c; d[j] = v % 10; c = Math.floor(v / 10); }
+      while (c) { d.push(c % 10); c = Math.floor(c / 10); }
+    }
+    return d.reverse().join('').replace(/^0+(?=\d)/, '');
+  }
+  function claveMaps(u) {
+    u = String(u || '');
+    var m = u.match(/[?&]cid=(\d{1,25})/);
+    if (m) return 'cid' + m[1].replace(/^0+(?=\d)/, '');
+    m = u.match(/0x[0-9a-f]{1,16}:0x([0-9a-f]{1,16})/i);
+    if (m) return 'cid' + hexADec(m[1].toLowerCase());
+    m = u.match(/(?:place_id[=:]|query_place_id=|!1s)(ChI[A-Za-z0-9_-]{10,})/);
+    if (m) return 'pid' + m[1];
+    m = u.match(/(?:maps\.app\.goo\.gl|goo\.gl\/maps)\/([A-Za-z0-9_-]{4,})/);
+    if (m) return 'url' + m[1];
+    return '';
+  }
+  function fnv(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function codigoSitio(clave) { return ('00000' + fnv(clave).toString(36)).slice(-6) + ('0' + (fnv('tb' + clave) % 1296).toString(36)).slice(-2); }
+  // rec: nombre, localidad, provincia, coleccion, urlMaps. vistos: ids ya dados en esta lista (para los repetidos)
+  function idEstable(rec, vistos) {
+    var base = slug(rec.nombre + ' ' + (rec.localidad || rec.provincia || rec.coleccion || ''));
+    var clave = claveMaps(rec.urlMaps) || ('n' + norm(rec.nombre) + '|' + norm(rec.localidad || rec.provincia || rec.coleccion || ''));
+    var cod = codigoSitio(clave), id = base + '--' + cod, n = 2;
+    if (vistos) { while (vistos[id]) id = base + '--' + cod + (n++); vistos[id] = 1; }
+    return id;
+  }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -382,10 +418,7 @@ var window = globalThis;
       if (rec.web && !/^https?:\/\//i.test(rec.web)) rec.web = /^[\w.-]+\.[a-z]{2,}/i.test(rec.web) ? 'https://' + rec.web : '';
       if (!rec.urlMaps) rec.urlMaps = mapsSearchUrl(rec);
       if (!rec.categorias.length) rec.categorias = deriveCategories(rec.tipoCocina, rec.nombre, rec.quePedir);
-      var base = slug(nombre + ' ' + (rec.localidad || rec.provincia || coleccion)), id = base, n = 2;
-      while (seen[id]) id = base + '-' + (n++);
-      seen[id] = 1;
-      rec.id = id;
+      rec.id = idEstable(rec, seen);
       rec._name = norm(nombre);
       rec._text = textoBusqueda(rec);
       out.push(rec);
@@ -442,7 +475,7 @@ var window = globalThis;
   }
   function fmtInt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, TB.lang === 'en' ? ',' : '.'); }
 
-  TB.norm = norm; TB.slug = slug; TB.esc = esc;
+  TB.norm = norm; TB.slug = slug; TB.esc = esc; TB.idEstable = idEstable; TB.claveMaps = claveMaps;
   TB.parseCSV = parseCSV; TB.toCSV = toCSV; TB.parseCoords = parseCoords;
   TB.parseRestaurants = parseRestaurants; TB.filterRecords = filterRecords; TB.isNew = isNew;
   TB.distanceKm = distanceKm; TB.fmtDistance = fmtDistance; TB.fmtInt = fmtInt; TB.collectionKey = collectionKey;
@@ -544,6 +577,7 @@ var window = globalThis;
       // Largos (misma posición): 0 nombre · 1 texto · 2 tarjeta
       largos.push([limpio(r._name), limpio(r._text), JSON.stringify(pick(r, TARJETA))].join(CAMPO));
     });
+    if (opts.extra) Object.keys(opts.extra).forEach(function (k) { res[k] = opts.extra[k]; });
     res.personas = Object.keys(personas).length;
     res.nprovs = Object.keys(res.provs).filter(function (k) { return k !== '_'; }).length;
     var secs = ['TB1' + NOM + JSON.stringify(res)];
@@ -614,13 +648,23 @@ var window = globalThis;
     return (this.colTxt[k] = out.length ? JSON.stringify(out) : '');
   };
   Motor.prototype.coleccion = function (k) { var t = this.coleccionTxt(k); return t ? JSON.parse(t) : []; };
+  // Un sitio por su enlace. Si el nombre cambió, vale el código del final («…--código»); los enlaces de antes
+  // (sin código: «nombre-y-pueblo») también se encuentran. Devuelve la ficha con su enlace de ahora.
   Motor.prototype.sitio = function (id) {
     var C = this._c();
-    if (!this.porId) { var m = this.porId = {}; for (var k = 0; k < C.length; k++) m[C[k][0]] = k; }
+    if (!this.porId) {
+      var m = this.porId = {}, cod = this.porCodigo = {}, bas = this.porBase = {};
+      for (var k = 0; k < C.length; k++) {
+        var x = C[k][0], j = x.lastIndexOf('--'); m[x] = k;
+        if (j > 0) { var c = x.slice(j + 2, j + 10), b = x.slice(0, j); if (cod[c] == null) cod[c] = k; if (bas[b] == null) bas[b] = k; }
+      }
+    }
     var i = this.porId[id];
+    if (i == null && id.lastIndexOf('--') > 0) i = this.porCodigo[id.slice(id.lastIndexOf('--') + 2, id.lastIndexOf('--') + 10)];
+    if (i == null && id.indexOf('--') < 0) i = this.porBase[id] != null ? this.porBase[id] : this.porBase[id.replace(/-\d+$/, '')];
     if (i == null) return null;
-    var lista = this.provincia(C[i][1]);
-    for (var j = 0; j < lista.length; j++) if (lista[j].id === id) return lista[j];
+    var real = C[i][0], lista = this.provincia(C[i][1]);
+    for (var q = 0; q < lista.length; q++) if (lista[q].id === real) return lista[q];
     return null;
   };
   // Filtros de la búsqueda (lista, provincia, precio, probados, nuevos, cocinas) sobre los campos cortos
@@ -850,6 +894,36 @@ var window = globalThis;
     return out;
   };
 
+  /* ---------- La web del lanzamiento (desde el 25/12, o antes con tabibite.com/#vista-25) ----------
+     Sale de la de la beta, en el propio servidor: sin pendientes (de ellos solo se dice cuántos hay en cada provincia,
+     para el aviso de TabiBite Plus), sin las listas que aún no salen («Muy pronto») y con enlaces fijos para cada sitio.
+     Se prepara una vez por versión de la hoja y se guarda junto a la de la beta. */
+  function lanzamiento(m, opts) {
+    if (m._lanz) return m._lanz;
+    opts = opts || {};
+    var ocultas = opts.ocultas || [], plus = {}, nPlus = 0, recs = [], vistos = {}, porProv = {}, C = m._c();
+    for (var i = 0; i < C.length; i++) {
+      var code = C[i][1], id = C[i][0];
+      if (!porProv[code]) { porProv[code] = {}; m.provincia(code).forEach(function (o) { porProv[code][o.id] = o; }); }
+      var o = porProv[code][id];
+      if (!o) continue;
+      if (o.pendiente) {
+        if (o.provCode && (o.coleccion === 'espana' || o.coleccion === 'carretera' || !o.coleccion)) { plus[o.provCode] = (plus[o.provCode] || 0) + 1; nPlus++; }
+        continue;
+      }
+      if (ocultas.indexOf(o.coleccion || 'espana') >= 0) continue;
+      var r = hidratar(o);
+      r.id = TB.idEstable(r, vistos);
+      recs.push(r);
+    }
+    var gen = Date.parse(m.resumen.gen);
+    var txt = preparar(recs, { now: isNaN(gen) ? Date.now() : gen, newDays: opts.newDays || 45,
+      extra: { lanzado: true, pronto: ocultas, plus: { total: nPlus, provs: plus } } });
+    m._lanz = new Motor(txt);
+    m.fichas = {};   // las fichas de la beta ya no hacen falta en memoria
+    return m._lanz;
+  }
+
   /* ---------- En la web: de lo que llega a registros completos ---------- */
   function hidratar(o, parcial) {
     var r = {
@@ -891,6 +965,7 @@ var window = globalThis;
   }
 
   TB.Datos = { limpiarAviso: limpiarAviso, unirPestanas: unirPestanas, esPrivada: esPrivada, preparar: preparar, Motor: Motor, hidratar: hidratar, MAX: MAX,
+    lanzamiento: lanzamiento,
     cargarLugares: cargarLugares, RADIO: RADIO,
     huella: huella, rotar: rotar, diaNum: diaNum, tarjeta: function (r) { return pick(r, TARJETA); } };
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -974,6 +1049,12 @@ function motor(env, ctx) {
   }
   return ESTADO.cargando;
 }
+
+// Lanzamiento: a partir de esta hora la web es la pública (ver TB.Datos.lanzamiento). La web tiene la misma fecha en js/config.js.
+const LANZAMIENTO = '2026-12-25T09:00:00+01:00';
+const PRONTO = 'portugal,italia';   // listas que el día del lanzamiento salen como «Muy pronto»
+function lanzado(env) { const t = Date.parse(env.LANZAMIENTO || LANZAMIENTO); return !isNaN(t) && Date.now() >= t; }
+function listasPronto(env) { return String(env.PRONTO != null ? env.PRONTO : PRONTO).split(',').map(s => s.trim()).filter(Boolean); }
 
 // Para comprobar el portero: /estado dice si hay copia, de cuándo y cuántos sitios (nada más)
 async function estado(env) {
@@ -1099,6 +1180,12 @@ export default {
     let m;
     try { m = await motor(env, ctx); }
     catch (e) { return error('hoja', 503, origen); }
+    // Desde la hora del lanzamiento (o antes, con ?v=25: la vista previa) se sirve la web del lanzamiento:
+    // sin pendientes (solo cuántos hay por provincia) y sin las listas «Muy pronto». Después ya no hay otra.
+    if (lanzado(env) || url.searchParams.get('v') === '25') {
+      try { m = TB.Datos.lanzamiento(m, { ocultas: listasPronto(env), newDays: +env.DIAS_NUEVO || 45 }); }
+      catch (e) { console.error('lanzamiento:', motivoError(e)); return error('hoja', 503, origen); }
+    }
 
     const partes = url.pathname.slice(4).split('/');
     const ruta = partes[0], arg = decodeURIComponent(partes[1] || '');

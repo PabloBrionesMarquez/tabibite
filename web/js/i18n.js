@@ -98,6 +98,8 @@
       'inst.pcNota': 'Donde más la usarás es en el móvil: entra en tabibite.com/#instalar desde allí.',
       // Lista de espera de TabiBite Plus (#plus)
       'plus.title': 'TabiBite Plus', 'plus.boton': 'TabiBite Plus',
+      'plus.aviso': '+{n} sitios más en {prov} con TabiBite Plus', 'plus.avisoBtn': 'Apúntate', 'pronto': 'Muy pronto',
+      'vista.25': 'Ver la web como el día 25', 'vista.beta': 'Volver a la beta',
       'plus.intro': 'Estoy preparando TabiBite Plus. Apúntate y te aviso en cuanto salga.',
       'plus.q1': 'Todos los sitios que tengo guardados y nunca he publicado.', 'plus.q2': 'Listas nuevas: Londres, París, Nueva York…',
       'plus.q3': 'Precio de fundador para quien se apunte ahora.',
@@ -203,6 +205,8 @@
       'inst.pc2': 'In Safari (Mac): File menu → “Add to Dock”.',
       'inst.pcNota': 'You’ll use it most on your phone: open tabibite.com/#instalar there.',
       'plus.title': 'TabiBite Plus', 'plus.boton': 'TabiBite Plus',
+      'plus.aviso': '{n} more places in {prov} with TabiBite Plus', 'plus.avisoBtn': 'Join', 'pronto': 'Coming soon',
+      'vista.25': 'See the site as on the 25th', 'vista.beta': 'Back to the beta',
       'plus.intro': 'I’m preparing TabiBite Plus. Sign up and I’ll let you know as soon as it’s out.',
       'plus.q1': 'All the places I’ve saved and never published.', 'plus.q2': 'New lists: London, Paris, New York…',
       'plus.q3': 'A founder’s price for those who sign up now.',

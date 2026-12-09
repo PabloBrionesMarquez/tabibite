@@ -56,9 +56,16 @@ TB.CONFIG = {
   reportUrl: '',
   suggestUrl: '',
 
+  // LANZAMIENTO (25/12 a las 9:00). A esa hora la web pasa sola a la versión pública, sin publicar nada:
+  //   sin pendientes (en cada provincia solo «+599 sitios más con TabiBite Plus»), sin «beta» ni el botón de opinar,
+  //   Portugal e Italia como «Muy pronto» y el botón de TabiBite Plus en «Sobre la guía». El servidor cambia a la vez
+  //   (la misma fecha está en servidor/portero.mjs). Para verla antes: tabibite.com/#vista-25 (y #vista-beta para volver).
+  lanzamiento: '2026-12-25T09:00:00+01:00',
+  pronto: ['portugal', 'italia'],
+
   // 4) TABIBITE PLUS: lista de espera (tabibite.com/#plus). Los emails se guardan en tu servidor y se copian a la
   //    pestaña privada «Privada · Lista de espera» de tu hoja. Los ves en tu panel de métricas.
-  //    esperaVisible: el botón «TabiBite Plus» en «Sobre la guía». false = solo se llega con el enlace #plus.
+  //    esperaVisible: el botón «TabiBite Plus» en «Sobre la guía» durante la beta (desde el lanzamiento sale siempre).
   esperaVisible: false,
   //    Quién guarda los emails (lo pide la ley de protección de datos). Sale debajo del formulario.
   privacidad: { responsable: 'Pablo Briones', contacto: '@pbrionesmqz', contactoUrl: 'https://x.com/pbrionesmqz' },

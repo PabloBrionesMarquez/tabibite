@@ -24,7 +24,9 @@ const env = {
   HOJA_URL: E.HOJA_URL, HOJA_CLAVE: E.HOJA_CLAVE, ORIGENES: E.ORIGENES, MINIMO: E.MINIMO,
   // Más holgados que en Cloudflare: en el móvil muchas personas comparten IP. Por hora y por persona (IP o conexión IPv6).
   LIM_PROVINCIAS: parte(E.LIM_PROVINCIAS, 90), LIM_BUSCAR: parte(E.LIM_BUSCAR, 900), LIM_FICHAS: parte(E.LIM_FICHAS, 900), LIM_AVISOS: parte(E.LIM_AVISOS, 8),
-  LISTA: new KVDisco(DATOS + '/lista')
+  LISTA: new KVDisco(DATOS + '/lista'),
+  // Lanzamiento: la fecha y las listas «Muy pronto» van en portero.mjs; aquí solo si se quieren cambiar sin tocar el código
+  LANZAMIENTO: E.LANZAMIENTO, PRONTO: E.PRONTO
 };
 if (!env.HOJA_URL || !env.ORIGENES) { console.error('Faltan HOJA_URL u ORIGENES en /etc/tabibite/tabibite.env'); process.exit(1); }
 const permitidos = String(env.ORIGENES).split(',').map(s => s.trim().replace(/\/$/, '')).filter(Boolean);
