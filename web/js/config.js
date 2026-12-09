@@ -68,7 +68,7 @@ TB.CONFIG = {
   //    esperaVisible: el botón «TabiBite Plus» en «Sobre la guía» durante la beta (desde el lanzamiento sale siempre).
   esperaVisible: false,
   //    Quién guarda los emails (lo pide la ley de protección de datos). Sale debajo del formulario.
-  privacidad: { responsable: 'Pablo Briones', contacto: '@pbrionesmqz', contactoUrl: 'https://x.com/pbrionesmqz' },
+  privacidad: { responsable: 'Pablo Briones', contacto: 'hola@tabibite.com', contactoUrl: 'mailto:hola@tabibite.com' },
 
   // Días que un sitio se marca como "Nuevo"
   newDays: 45
