@@ -238,7 +238,7 @@ button.tag.lista{cursor:pointer;font-family:inherit;line-height:inherit}
 .detail.arrastre{transition:none}
 /* Al bajar por una ficha larga, arriba queda una barra con el nombre, Guardar y cerrar */
 .d-barra{position:sticky;top:-8px;height:0;z-index:4;margin:0 -20px}
-.d-barra-in{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:2px;padding:6px 10px 6px 20px;background:rgba(255,255,255,.97);border-bottom:1px solid var(--line);box-shadow:0 8px 16px -12px rgba(15,23,42,.35);opacity:0;transform:translateY(-8px);pointer-events:none;transition:opacity .15s ease-out,transform .15s ease-out}
+.d-barra-in{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:2px;padding:6px 10px 6px 20px;background:#fff;border-bottom:1px solid var(--line);box-shadow:0 8px 16px -12px rgba(15,23,42,.35);opacity:0;transform:translateY(-8px);pointer-events:none;transition:opacity .15s ease-out,transform .15s ease-out}
 .d-barra-in b{flex:1;min-width:0;font-size:16px;font-weight:800;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .detail.pegada:not(.mini) .d-barra-in{opacity:1;transform:none;pointer-events:auto}
 .detail.mini .d-barra{display:none}
