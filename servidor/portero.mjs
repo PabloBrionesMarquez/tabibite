@@ -508,8 +508,10 @@ var window = globalThis;
   // Si la pestaña se llama como una provincia (o Portugal, Italia, Paradas de carretera) y la fila no dice
   // provincia o lista, se toma del nombre de la pestaña. Así vale tanto una pestaña por provincia como una sola.
   function unirPestanas(tabs) {
-    var claves = ['nombre', 'coleccion', 'provincia'], filas = [], omitidas = [], resenas = [];
+    var claves = ['nombre', 'coleccion', 'provincia'], filas = [], omitidas = [], resenas = [], recomendados = [];
     tabs.forEach(function (tab) {
+      // La pestaña «Cambios · quién lo recomendó»: solo las filas con la casilla marcada
+      if (ES_RECOMENDADOS.test(TB.norm(tab.nombre))) { recomendados = recomendados.concat(leerRecomendados(tab.valores)); omitidas.push(tab.nombre); return; }
       // La pestaña de reseñas no es una lista: de ella solo salen las reseñas con la casilla marcada
       if (ES_RESENAS.test(TB.norm(tab.nombre))) { resenas = resenas.concat(leerResenas(tab.valores)); omitidas.push(tab.nombre); return; }
       if (esPrivada(tab.nombre)) { omitidas.push(tab.nombre); return; }
@@ -530,7 +532,7 @@ var window = globalThis;
     });
     var out = [claves.map(function (k) { return k.replace(/_/g, ' '); })];
     filas.forEach(function (o) { out.push(claves.map(function (k) { return o[k] == null ? '' : String(o[k]); })); });
-    return { filas: out, omitidas: omitidas, resenas: resenas };
+    return { filas: out, omitidas: omitidas, resenas: resenas, recomendados: recomendados };
   }
 
   /* ---------- Reseñas de Pablo en X ---------- */
@@ -581,6 +583,38 @@ var window = globalThis;
       mejor.probado = true; puestas++;
     });
     return { puestas: puestas, sinSitio: sinSitio };
+  }
+  /* ---------- Quién recomendó cada sitio ---------- */
+  // Pestaña «Cambios · quién lo recomendó»: casilla, Sitio, Provincia y «Recomendado por» (@cuentas separadas por comas)
+  var ES_RECOMENDADOS = /recomend/;
+  function leerRecomendados(valores) {
+    var vals = valores || [], out = [];
+    if (vals.length < 2) return out;
+    var col = {}, quien = { publicar: /publicar|poner en la web/, sitio: /^(sitio|nombre)$/, provincia: /^provincia$/, quien: /^recomendado por$/ };
+    vals[0].forEach(function (h, i) { var n = TB.norm(h); Object.keys(quien).forEach(function (k) { if (col[k] == null && quien[k].test(n)) col[k] = i; }); });
+    if (col.publicar == null || col.sitio == null || col.quien == null) return out;
+    var c = function (r, k) { return col[k] == null ? '' : String(r[col[k]] == null ? '' : r[col[k]]).trim(); };
+    vals.slice(1).forEach(function (r) {
+      if (!/^(true|verdadero|si|x|1|yes|ok)$/.test(TB.norm(c(r, 'publicar')))) return;
+      var cuentas = (c(r, 'quien').match(/@?[A-Za-z0-9_]{1,15}/g) || []).map(function (h) { return '@' + h.replace(/^@/, ''); });
+      if (!c(r, 'sitio') || !cuentas.length) return;
+      out.push({ nombre: c(r, 'sitio'), provincia: c(r, 'provincia'), quien: cuentas.slice(0, 3).join(', ') });
+    });
+    return out;
+  }
+  // Pone «Recomendado por» a los sitios marcados (si la columna recomendado_por de Lista ya dice algo, manda Lista)
+  function ponerRecomendados(records, recs) {
+    var clave = function (nombre, code) { return TB.norm(nombre) + '|' + (code || ''); };
+    var porClave = {}, puestos = 0, sinSitio = [];
+    (records || []).forEach(function (r) { var k = clave(r.nombre, r.provCode); (porClave[k] = porClave[k] || []).push(r); });
+    (recs || []).forEach(function (x) {
+      var p = x.provincia ? TB.findProvince(x.provincia) : null, cands = porClave[clave(x.nombre, p ? p.code : '')];
+      if (!cands) { sinSitio.push(x.nombre); return; }
+      var r = cands.filter(function (y) { return !y.pendiente; })[0] || cands[0];
+      if (r.recomendadoPor) return;
+      r.recomendadoPor = x.quien; puestos++;
+    });
+    return { puestos: puestos, sinSitio: sinSitio };
   }
   // Lo que llega a la web: solo si tiene texto y un enlace a un tuit
   function resenaValida(o) {
@@ -1027,7 +1061,7 @@ var window = globalThis;
     return o;
   }
 
-  TB.Datos = { limpiarAviso: limpiarAviso, unirPestanas: unirPestanas, ponerResenas: ponerResenas, resenaValida: resenaValida, esPrivada: esPrivada, preparar: preparar, Motor: Motor, hidratar: hidratar, MAX: MAX,
+  TB.Datos = { limpiarAviso: limpiarAviso, unirPestanas: unirPestanas, ponerResenas: ponerResenas, resenaValida: resenaValida, ponerRecomendados: ponerRecomendados, esPrivada: esPrivada, preparar: preparar, Motor: Motor, hidratar: hidratar, MAX: MAX,
     lanzamiento: lanzamiento,
     cargarLugares: cargarLugares, RADIO: RADIO,
     huella: huella, rotar: rotar, diaNum: diaNum, tarjeta: function (r) { return pick(r, TARJETA); } };

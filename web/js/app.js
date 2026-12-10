@@ -568,8 +568,8 @@
     $('#dMas').hidden = !(r.foto || noteOf(r) || r.probado || r.resena || r.recomendadoPor || (orderOf(r) || '').length > 40);
     var by = $('#dBy');
     if (r.recomendadoPor) {
-      var handle = /^@\w+$/.test(r.recomendadoPor) ? r.recomendadoPor.slice(1) : '';
-      var who = handle ? '<a href="https://x.com/' + esc(handle) + '" target="_blank" rel="noopener">' + esc(r.recomendadoPor) + '</a>' : esc(r.recomendadoPor);
+      // Cada @cuenta enlaza a su perfil de X («@a, @b»); un nombre sin @ va tal cual
+      var who = esc(r.recomendadoPor).replace(/@([A-Za-z0-9_]{1,15})\b/g, function (m, h) { return '<a href="https://x.com/' + h + '" target="_blank" rel="noopener">@' + h + '</a>'; });
       by.innerHTML = esc(t('recBy', { who: '\u0000' })).replace('\u0000', who); by.hidden = false;
     } else by.hidden = true;
     var chk = $('#dChecked');

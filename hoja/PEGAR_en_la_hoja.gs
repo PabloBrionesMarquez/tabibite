@@ -6,6 +6,7 @@
    - Lee tus pestañas (una por provincia o una sola, como prefieras).
    - Se salta las pestañas privadas: Plus, Quiero ir, Notas, Cambios…
    - De la pestaña «Cambios · reseñas» solo coge tus reseñas con la casilla marcada y las pone en su ficha.
+   - De la pestaña «Cambios · quién lo recomendó» coge las filas marcadas y pone «Recomendado por @…» en su ficha.
    - Prepara la lista con la misma limpieza que la web y la guarda lista para servir.
    - Solo se la entrega a tu portero de Cloudflare, que tiene la clave secreta.
    La hoja NO se publica: sigue siendo privada.
@@ -141,9 +142,11 @@ function construir_() {
   var res = TB.parseRestaurants(unidas.filas, { hidden: OCULTAS, sinPendientes: !PENDIENTES });
   // Tus reseñas de X: las de la pestaña «Cambios · reseñas» con la casilla marcada
   var resenas = TB.Datos.ponerResenas(res.records, unidas.resenas);
+  // Quién te lo recomendó: las filas marcadas de «Cambios · quién lo recomendó»
+  var recomendados = TB.Datos.ponerRecomendados(res.records, unidas.recomendados);
   var texto = TB.Datos.preparar(res.records, { newDays: DIAS_NUEVO });
   guardarCache_(texto);
-  return { texto: texto, res: res, omitidas: unidas.omitidas, resenas: resenas, ms: Date.now() - t0 };
+  return { texto: texto, res: res, omitidas: unidas.omitidas, resenas: resenas, recomendados: recomendados, ms: Date.now() - t0 };
 }
 
 // La caché de Google admite trozos de 100 KB: se guarda comprimida y en trozos
@@ -206,6 +209,8 @@ function comprobarLista() {
     'Sin enseñar (listas ocultas o Plus): ' + (r.res.hidden || 0) + '.\n' +
     (r.omitidas.length ? 'Pestañas privadas que no salen: ' + r.omitidas.join(', ') + '.\n' : '') +
     'Reseñas tuyas en la web: ' + r.resenas.puestas + '.\n' +
+    'Sitios con «Recomendado por» de la pestaña de recomendaciones: ' + r.recomendados.puestos + '.\n' +
+    (r.recomendados.sinSitio.length ? 'Recomendaciones marcadas que no encuentro en la lista: ' + r.recomendados.sinSitio.slice(0, 10).join(', ') + (r.recomendados.sinSitio.length > 10 ? '…' : '') + '.\n' : '') +
     (r.resenas.sinSitio.length ? 'Reseñas marcadas que no encuentro en la lista (¿nombre cambiado?): ' + r.resenas.sinSitio.slice(0, 10).join(', ') + (r.resenas.sinSitio.length > 10 ? '…' : '') + '.\n' : '') +
     'Preparada en ' + r.ms + ' ms.\n' +
     (avisos.length ? '\nRevisa:\n- ' + avisos.join('\n- ') + (r.res.errors.length > 15 ? '\n… y ' + (r.res.errors.length - 15) + ' más' : '') : '');
@@ -703,8 +708,10 @@ TB.PROVINCES = [{"code": "01", "name": "Álava", "official": "Araba/Álava", "al
   // Si la pestaña se llama como una provincia (o Portugal, Italia, Paradas de carretera) y la fila no dice
   // provincia o lista, se toma del nombre de la pestaña. Así vale tanto una pestaña por provincia como una sola.
   function unirPestanas(tabs) {
-    var claves = ['nombre', 'coleccion', 'provincia'], filas = [], omitidas = [], resenas = [];
+    var claves = ['nombre', 'coleccion', 'provincia'], filas = [], omitidas = [], resenas = [], recomendados = [];
     tabs.forEach(function (tab) {
+      // La pestaña «Cambios · quién lo recomendó»: solo las filas con la casilla marcada
+      if (ES_RECOMENDADOS.test(TB.norm(tab.nombre))) { recomendados = recomendados.concat(leerRecomendados(tab.valores)); omitidas.push(tab.nombre); return; }
       // La pestaña de reseñas no es una lista: de ella solo salen las reseñas con la casilla marcada
       if (ES_RESENAS.test(TB.norm(tab.nombre))) { resenas = resenas.concat(leerResenas(tab.valores)); omitidas.push(tab.nombre); return; }
       if (esPrivada(tab.nombre)) { omitidas.push(tab.nombre); return; }
@@ -725,7 +732,7 @@ TB.PROVINCES = [{"code": "01", "name": "Álava", "official": "Araba/Álava", "al
     });
     var out = [claves.map(function (k) { return k.replace(/_/g, ' '); })];
     filas.forEach(function (o) { out.push(claves.map(function (k) { return o[k] == null ? '' : String(o[k]); })); });
-    return { filas: out, omitidas: omitidas, resenas: resenas };
+    return { filas: out, omitidas: omitidas, resenas: resenas, recomendados: recomendados };
   }
 
   /* ---------- Reseñas de Pablo en X ---------- */
@@ -776,6 +783,38 @@ TB.PROVINCES = [{"code": "01", "name": "Álava", "official": "Araba/Álava", "al
       mejor.probado = true; puestas++;
     });
     return { puestas: puestas, sinSitio: sinSitio };
+  }
+  /* ---------- Quién recomendó cada sitio ---------- */
+  // Pestaña «Cambios · quién lo recomendó»: casilla, Sitio, Provincia y «Recomendado por» (@cuentas separadas por comas)
+  var ES_RECOMENDADOS = /recomend/;
+  function leerRecomendados(valores) {
+    var vals = valores || [], out = [];
+    if (vals.length < 2) return out;
+    var col = {}, quien = { publicar: /publicar|poner en la web/, sitio: /^(sitio|nombre)$/, provincia: /^provincia$/, quien: /^recomendado por$/ };
+    vals[0].forEach(function (h, i) { var n = TB.norm(h); Object.keys(quien).forEach(function (k) { if (col[k] == null && quien[k].test(n)) col[k] = i; }); });
+    if (col.publicar == null || col.sitio == null || col.quien == null) return out;
+    var c = function (r, k) { return col[k] == null ? '' : String(r[col[k]] == null ? '' : r[col[k]]).trim(); };
+    vals.slice(1).forEach(function (r) {
+      if (!/^(true|verdadero|si|x|1|yes|ok)$/.test(TB.norm(c(r, 'publicar')))) return;
+      var cuentas = (c(r, 'quien').match(/@?[A-Za-z0-9_]{1,15}/g) || []).map(function (h) { return '@' + h.replace(/^@/, ''); });
+      if (!c(r, 'sitio') || !cuentas.length) return;
+      out.push({ nombre: c(r, 'sitio'), provincia: c(r, 'provincia'), quien: cuentas.slice(0, 3).join(', ') });
+    });
+    return out;
+  }
+  // Pone «Recomendado por» a los sitios marcados (si la columna recomendado_por de Lista ya dice algo, manda Lista)
+  function ponerRecomendados(records, recs) {
+    var clave = function (nombre, code) { return TB.norm(nombre) + '|' + (code || ''); };
+    var porClave = {}, puestos = 0, sinSitio = [];
+    (records || []).forEach(function (r) { var k = clave(r.nombre, r.provCode); (porClave[k] = porClave[k] || []).push(r); });
+    (recs || []).forEach(function (x) {
+      var p = x.provincia ? TB.findProvince(x.provincia) : null, cands = porClave[clave(x.nombre, p ? p.code : '')];
+      if (!cands) { sinSitio.push(x.nombre); return; }
+      var r = cands.filter(function (y) { return !y.pendiente; })[0] || cands[0];
+      if (r.recomendadoPor) return;
+      r.recomendadoPor = x.quien; puestos++;
+    });
+    return { puestos: puestos, sinSitio: sinSitio };
   }
   // Lo que llega a la web: solo si tiene texto y un enlace a un tuit
   function resenaValida(o) {
@@ -1222,7 +1261,7 @@ TB.PROVINCES = [{"code": "01", "name": "Álava", "official": "Araba/Álava", "al
     return o;
   }
 
-  TB.Datos = { limpiarAviso: limpiarAviso, unirPestanas: unirPestanas, ponerResenas: ponerResenas, resenaValida: resenaValida, esPrivada: esPrivada, preparar: preparar, Motor: Motor, hidratar: hidratar, MAX: MAX,
+  TB.Datos = { limpiarAviso: limpiarAviso, unirPestanas: unirPestanas, ponerResenas: ponerResenas, resenaValida: resenaValida, ponerRecomendados: ponerRecomendados, esPrivada: esPrivada, preparar: preparar, Motor: Motor, hidratar: hidratar, MAX: MAX,
     lanzamiento: lanzamiento,
     cargarLugares: cargarLugares, RADIO: RADIO,
     huella: huella, rotar: rotar, diaNum: diaNum, tarjeta: function (r) { return pick(r, TARJETA); } };
