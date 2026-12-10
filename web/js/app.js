@@ -8,7 +8,7 @@
   /* ---------- Estado ---------- */
   var S = {
     summary: null, byId: {}, results: [], total: 0, scope: 'inicio', q: '', prov: '', coll: '', cats: [], prices: [],
-    onlyFavs: false, onlyNew: false, onlyTried: false, bbox: null, sort: 'rel', user: null, nearOpen: false, geoState: '',
+    onlyFavs: false, onlyNew: false, onlyTried: false, onlyImp: false, bbox: null, sort: 'rel', user: null, nearOpen: false, geoState: '',
     selected: null, view: 'map', shown: 0, favs: new Set(), mapReady: false, movedByUser: false, source: '', mapMode: '',
     lugar: null, cercaN: 0, cercaTotal: 0, cercaRadio: 50   // «Cerca de…»: el pueblo buscado y cuántos sitios de alrededor se enseñan
   };
@@ -166,7 +166,7 @@
     if (S.prov) return 'prov';
     if (S.coll) return 'coll';
     if (S.bbox) return 'bbox';
-    if (S.coll || S.q || S.cats.length || S.prices.length || S.onlyNew || S.onlyTried) return 'buscar';
+    if (S.coll || S.q || S.cats.length || S.prices.length || S.onlyNew || S.onlyTried || S.onlyImp) return 'buscar';
     if (S.user) return 'cerca';
     return 'inicio';
   }
@@ -176,7 +176,7 @@
     if (sc === 'bbox') return cargarZona(S.bbox);
     if (sc === 'favs') return completarFavs().then(function () { return { recs: favRecords() }; });
     var near = sc === 'cerca' || (S.sort === 'near' && S.user);
-    var p = { q: S.q, cats: S.cats, precios: S.prices, probados: S.onlyTried, nuevos: S.onlyNew, dias: C.newDays, coll: S.coll, n: TB.Datos.MAX,
+    var p = { q: S.q, cats: S.cats, precios: S.prices, probados: S.onlyTried, imp: S.onlyImp, nuevos: S.onlyNew, dias: C.newDays, coll: S.coll, n: TB.Datos.MAX,
       orden: near ? 'near' : (S.sort === 'near' ? 'rel' : S.sort), cerca: !!S.q };
     if (S.user) { p.lat = S.user.lat; p.lng = S.user.lng; }
     return TB.Store.buscar(p).then(function (r) {
@@ -187,7 +187,7 @@
   // En una provincia, una lista o una zona la web filtra sola; si lo escrito es un pueblo, se pide al portero qué hay alrededor
   function conCerca(sc, d) {
     if (!S.q || d.lugar !== undefined || ['prov', 'coll', 'bbox'].indexOf(sc) < 0) return d;
-    return TB.Store.cerca({ q: S.q, cats: S.cats, precios: S.prices, probados: S.onlyTried, nuevos: S.onlyNew, dias: C.newDays, coll: S.coll })
+    return TB.Store.cerca({ q: S.q, cats: S.cats, precios: S.prices, probados: S.onlyTried, imp: S.onlyImp, nuevos: S.onlyNew, dias: C.newDays, coll: S.coll })
       .then(function (c) { d.lugar = c.lugar; d.cerca = c.cerca; return d; }, function () { return d; });
   }
   var reqId = 0;
@@ -208,7 +208,7 @@
       S.scope = sc;
       var res = TB.filterRecords(d.recs, {
         q: S.q, prov: S.prov, coll: S.coll, cats: S.cats, prices: S.prices,
-        onlyNew: S.onlyNew, onlyTried: S.onlyTried, bbox: S.bbox, newDays: C.newDays
+        onlyNew: S.onlyNew, onlyTried: S.onlyTried, onlyImp: S.onlyImp, bbox: S.bbox, newDays: C.newDays
       });
       var sort = S.sort === 'near' && !S.user ? 'rel' : S.sort;
       res.forEach(function (x) { x.d = distOf(x.r); x.k = richness(x.r); if (x.r._day == null) x.r._day = dayHash(x.r.id); });
@@ -259,14 +259,14 @@
     if (!S.mapReady || S.scope !== 'cerca') return;
     if ((quiereBurbujas() ? 'burbujas' : 'sitios') !== capa) pintarMapa();
   }
-  // Sin búsqueda ni ubicación, primero los sitios mejor documentados: probados, nuevos, con "qué pedir", con tipo de cocina.
+  // Sin búsqueda ni ubicación, primero los imprescindibles y luego los mejor documentados: probados, nuevos, con "qué pedir", con tipo de cocina.
   // Dentro de cada grupo, un orden que cambia cada día: así no salen siempre los mismos (ni por orden alfabético).
   var DAYN = TB.Datos.diaNum();
   function dayHash(id) { return TB.Datos.rotar(TB.Datos.huella(id), DAYN); }
-  function richness(r) { return (r.pendiente ? 0 : 16) + (r.probado ? 8 : 0) + (TB.isNew(r, C.newDays) ? 4 : 0) + (r.quePedir ? 2 : 0) + (r.tipoCocina || r.categorias.length ? 1 : 0); }
+  function richness(r) { return (r.pendiente ? 0 : 64) + (r.imprescindible ? 32 : 0) + (r.probado ? 8 : 0) + (TB.isNew(r, C.newDays) ? 4 : 0) + (r.quePedir ? 2 : 0) + (r.tipoCocina || r.categorias.length ? 1 : 0); }
 
   /* ---------- Chips ---------- */
-  var topCats = [], hasPrices = [], hasNew = false, hasRoad = false, hasColls = [], hasTried = false;
+  var topCats = [], hasPrices = [], hasNew = false, hasRoad = false, hasColls = [], hasTried = false, hasImp = false;
   // Las 10 cocinas más frecuentes donde estás mirando (provincia o lista), más las que tengas marcadas.
   var scopeCache = {};
   function scopeCats() {
@@ -289,6 +289,7 @@
     hasRoad = !!(s.colls && s.colls.carretera);
     hasColls = SPECIAL.filter(function (k) { return s.colls && s.colls[k]; });
     hasTried = !!s.probados;
+    hasImp = !!s.imprescindibles;
   }
   function chip(label, attrs, on, cls, icon, title) {
     return '<button class="chip' + (on ? ' on' : '') + (cls ? ' ' + cls : '') + '" ' + attrs + ' aria-pressed="' + !!on + '"' + (title ? ' title="' + esc(title) + '"' : '') + '>' +
@@ -296,13 +297,14 @@
   }
   function renderChips() {
     var h = [];
-    var anyFilter = S.q || S.prov || S.coll || S.cats.length || S.prices.length || S.onlyNew || S.onlyTried || S.bbox || (S.onlyFavs && isDesktop());
+    var anyFilter = S.q || S.prov || S.coll || S.cats.length || S.prices.length || S.onlyNew || S.onlyTried || S.onlyImp || S.bbox || (S.onlyFavs && isDesktop());
     h.push(chip(t('chip.all'), 'data-chip="all"', !anyFilter));
     if (S.prov) h.push(chip(provByCode(S.prov).name, 'data-chip="prov"', true, 'prov', 'i-x'));
     else h.push(chip(t('chip.spain'), 'data-chip="prov"', false, 'prov', 'i-down'));
     if (S.coll) h.push(chip(collLabel(S.coll, true), 'data-chip="lists"', true, 'prem', 'i-x'));
     else if (hasColls.length) h.push(chip(t('chip.lists'), 'data-chip="lists"', false, 'prem', 'i-star'));
     if (isDesktop()) h.push(chip(t('chip.favs'), 'data-chip="favs"', S.onlyFavs, '', S.onlyFavs ? 'i-heart-f' : 'i-heart'));
+    if (hasImp) h.push(chip(t('chip.imp'), 'data-chip="imp"', S.onlyImp, 'imp', 'i-sello', t('chip.impTitle')));
     if (hasTried) h.push(chip(t('chip.tried'), 'data-chip="tried"', S.onlyTried, '', 'i-check', t('chip.triedTitle')));
     if (hasNew) h.push(chip(t('chip.new'), 'data-chip="new"', S.onlyNew));
     if (S.bbox) h.push(chip(t('chip.bbox'), 'data-chip="bbox"', true, '', 'i-x'));
@@ -329,6 +331,7 @@
     else if (k === 'lists') { if (S.coll) { S.coll = ''; setHash(''); fitAll(); } else return openListsModal(); }
     else if (k === 'favs') S.onlyFavs = !S.onlyFavs;
     else if (k === 'tried') S.onlyTried = !S.onlyTried;
+    else if (k === 'imp') S.onlyImp = !S.onlyImp;
     else if (k === 'new') { S.onlyNew = !S.onlyNew; if (S.onlyNew) S.sort = 'new'; }
     else if (k === 'bbox') S.bbox = null;
     else if (k === 'cat') toggleIn(S.cats, v);
@@ -339,7 +342,7 @@
   }
   function toggleIn(arr, v) { var i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); else arr.push(v); }
   function resetFilters() {
-    S.q = ''; S.prov = ''; S.coll = ''; S.cats = []; S.prices = []; S.onlyNew = false; S.onlyTried = false; S.bbox = null;
+    S.q = ''; S.prov = ''; S.coll = ''; S.cats = []; S.prices = []; S.onlyNew = false; S.onlyTried = false; S.onlyImp = false; S.bbox = null;
     if (S.view !== 'favs') S.onlyFavs = false;
     $('#q').value = ''; $('#btnClear').hidden = true; setHash('');
   }
@@ -347,6 +350,7 @@
   /* ---------- Etiquetas ---------- */
   function tagsHtml(r, d, full) {
     var tags = [], k = r.coleccion || 'espana';
+    if (r.imprescindible) tags.push('<span class="tag imp" title="' + esc(t('chip.impTitle')) + '"><svg><use href="#i-sello"/></svg>' + esc(t('imp')) + '</span>');
     if (k !== 'espana' && TB.COLLECTIONS[k]) {
       var lab = collLabel(k), icono = FLAG[k] ? '<svg><use href="#' + FLAG[k] + '"/></svg>' : '';
       if (full) tags.push('<button class="tag lista" data-coll="' + esc(k) + '" title="' + esc(t('lista.ver', { x: lab })) + '">' + icono + esc(lab) + '</button>');
@@ -504,6 +508,8 @@
     $('#dTags').innerHTML = tags; $('#dTags').hidden = !tags;
     setBlock($('#dOrder'), t('whatToOrder'), orderOf(r));
     setBlock($('#dNote'), t('whyGo'), noteOf(r));
+    // «Ver más» solo si la ficha completa enseña algo más que la mini: foto, por qué ir, probado, quién lo recomendó o un «qué pedir» largo
+    $('#dMas').hidden = !(r.foto || noteOf(r) || r.probado || r.recomendadoPor || (orderOf(r) || '').length > 40);
     var by = $('#dBy');
     if (r.recomendadoPor) {
       var handle = /^@\w+$/.test(r.recomendadoPor) ? r.recomendadoPor.slice(1) : '';
@@ -991,7 +997,7 @@
       $('#btnLocate').classList.add('on');
       TB.Map.showUser(S.user.lat, S.user.lng);
       // Si mientras tanto la persona ya ha elegido algo, no se lo cambiamos
-      var busy = o.auto && (S.prov || S.coll || S.q || S.selected || S.movedByUser || S.cats.length || S.prices.length || S.onlyNew || S.onlyTried);
+      var busy = o.auto && (S.prov || S.coll || S.q || S.selected || S.movedByUser || S.cats.length || S.prices.length || S.onlyNew || S.onlyTried || S.onlyImp);
       if (!o.auto || S.sort === 'rel') { S.sort = 'near'; $('#sort').value = 'near'; }
       if (o.keep || busy) { applyFilters({ keepMap: true }); return; }
       S.prov = ''; S.coll = ''; S.bbox = null; S.sort = 'near'; $('#sort').value = 'near';
@@ -1083,7 +1089,7 @@
     if (!S.mapReady) return;
     var z = TB.Map.getZoom(), mapVisible = isDesktop() || S.view === 'map';
     if (mapVisible && S.movedByUser && z >= 8.5) { area.textContent = t('pill.area'); area.dataset.act = 'area'; area.hidden = false; }
-    else if (!isDesktop() && S.view === 'map' && (S.q || S.cats.length || S.prices.length || S.prov || S.coll || S.bbox || S.onlyNew || S.onlyTried) && $('#detail').hidden) {
+    else if (!isDesktop() && S.view === 'map' && (S.q || S.cats.length || S.prices.length || S.prov || S.coll || S.bbox || S.onlyNew || S.onlyTried || S.onlyImp) && $('#detail').hidden) {
       area.textContent = t('pill.list', { n: TB.fmtInt(S.scope === 'buscar' ? S.total + S.cercaN : S.results.length) }); area.dataset.act = 'list'; area.hidden = false;
     } else area.hidden = true;
     var b = TB.Map.getBounds();

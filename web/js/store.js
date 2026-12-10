@@ -73,7 +73,7 @@
   function qs(p) {
     var o = [];
     var add = function (k, v) { if (v !== '' && v != null && v !== false && !(Array.isArray(v) && !v.length)) o.push(k + '=' + encodeURIComponent(Array.isArray(v) ? v.join('|') : v === true ? '1' : v)); };
-    add('q', p.q); add('cats', p.cats); add('precios', p.precios); add('probados', p.probados); add('nuevos', p.nuevos);
+    add('q', p.q); add('cats', p.cats); add('precios', p.precios); add('probados', p.probados); add('imp', p.imp); add('nuevos', p.nuevos);
     add('dias', p.dias); add('coll', p.coll); add('prov', p.prov); add('orden', p.orden); add('n', p.n); add('cerca', p.cerca);
     // La ubicación viaja redondeada (unos 100 m) y el portero no la guarda
     if (p.lat != null && p.lng != null) { add('lat', (+p.lat).toFixed(3)); add('lng', (+p.lng).toFixed(3)); }

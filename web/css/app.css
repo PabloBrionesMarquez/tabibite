@@ -145,6 +145,9 @@ svg{width:20px;height:20px;flex:none}
 button.tag.lista{cursor:pointer;font-family:inherit;line-height:inherit}
 .tag.new{color:var(--blue-d);background:var(--blue-50);border-color:var(--blue-100)}
 .tag.tried{display:inline-flex;align-items:center;gap:3px;color:#0f766e;background:#ecfdf5;border-color:#bbf0dc}
+/* Imprescindible: el criterio de Pablo, en el azul de la marca */
+.tag.imp{display:inline-flex;align-items:center;gap:4px;color:#fff;background:var(--blue);border-color:var(--blue);font-weight:700}
+.tag.imp svg{width:14px;height:14px;flex:none}
 .tag.tried svg{width:13px;height:13px}
 .tag.pend{color:#92400e;background:#fff7e8;border-color:#f6dcae}
 .d-tried.pend{color:#92400e;background:#fff7e8}
@@ -179,6 +182,10 @@ button.tag.lista{cursor:pointer;font-family:inherit;line-height:inherit}
 .mk-pt i{display:grid;place-items:center;width:30px;height:30px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);background:var(--blue);border:2px solid #fff;box-shadow:0 3px 8px rgba(15,23,42,.3);transition:transform .15s,background .15s}
 .mk-pt svg{width:16px;height:16px;transform:rotate(45deg);color:#fff}
 .mk-pt.fav i{background:#e11d48}
+/* Pin de un imprescindible: sello azul en la esquina, y por encima de los de al lado */
+.mk-pt.imp{z-index:1}
+.mk-pt .mk-imp{position:absolute;top:-7px;right:-8px;width:18px;height:18px;display:block;filter:drop-shadow(0 1px 2px rgba(15,23,42,.35));pointer-events:none}
+.mk-pt .mk-imp svg,.mk-pt.prem .mk-imp svg{width:18px;height:18px;transform:none;color:var(--blue)}
 .mk-pt.sel{z-index:2}
 .mk-pt.sel i{transform:rotate(-45deg) scale(1.3);background:var(--blue-d);box-shadow:0 0 0 8px rgba(54,92,226,.18),0 4px 12px rgba(15,23,42,.35)}
 .mk-me{width:20px;height:20px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 8px rgba(26,115,232,.18),0 1px 4px rgba(0,0,0,.3)}
@@ -245,7 +252,7 @@ button.tag.lista{cursor:pointer;font-family:inherit;line-height:inherit}
 /* Mini ficha (móvil, al tocar un pin): solo lo esencial; tocarla o subirla abre la ficha completa */
 .detail.mini{overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
 .detail:not(.mini) .d-head{touch-action:none}
-.detail.mini .d-photo,.detail.mini .d-addr,.detail.mini .d-tried.pend,.detail.mini .d-block,.detail.mini .d-by,.detail.mini .d-checked,.detail.mini .d-report,.detail.mini .d-tip,.detail.mini .d-cerca{display:none!important}
+.detail.mini .d-photo,.detail.mini .d-addr,.detail.mini .d-tried.pend,.detail.mini .d-note,.detail.mini .d-by,.detail.mini .d-checked,.detail.mini .d-report,.detail.mini .d-tip,.detail.mini .d-cerca{display:none!important}
 .detail.mini .grab{margin-bottom:10px}
 .detail.mini .d-head h2{font-size:19px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .detail.mini .d-where{margin-top:2px}
@@ -253,6 +260,9 @@ button.tag.lista{cursor:pointer;font-family:inherit;line-height:inherit}
 .detail.mini .d-mas svg{width:15px;height:15px}
 .detail.mini .tags{max-height:29px;overflow:hidden;margin-top:8px}
 .detail.mini .d-actions{position:static;margin:12px 0 0;padding:0;box-shadow:none}
+/* En la mini ficha, «Qué pedir» en una sola línea (entero en la ficha completa) */
+.detail.mini .d-order{margin-top:10px;padding:7px 12px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.detail.mini .d-order b{display:inline;margin:0 6px 0 0;font-size:12.5px}
 @keyframes up{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
 .d-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
 .d-head h2{margin:0;font-size:22px;line-height:1.2;font-weight:800;letter-spacing:-.02em}
@@ -436,6 +446,7 @@ button.tag.lista{cursor:pointer;font-family:inherit;line-height:inherit}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 /* Listas especiales (premium): negro y dorado */
+.chip.imp svg{color:var(--blue)}.chip.imp.on svg{color:#fff}
 .chip.prem svg{color:var(--gold)}.chip.prem.on{background:var(--prem);border-color:var(--prem);color:#fff}.chip.prem.on svg{color:var(--gold)}
 .mk-pt.prem i{background:var(--prem);border-color:var(--gold)}.mk-pt.prem svg{color:var(--gold)}
 .mk-pt.prem.sel i{background:#000;box-shadow:0 0 0 8px rgba(233,185,73,.3),0 4px 12px rgba(15,23,42,.35)}

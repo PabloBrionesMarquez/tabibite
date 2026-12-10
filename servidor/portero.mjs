@@ -195,6 +195,7 @@ var window = globalThis;
     que_pedir: ['que pedir', 'que_pedir', 'plato estrella', 'plato', 'pedir', 'especialidad'],
     que_pedir_en: ['que pedir en', 'que_pedir_en', 'what to order'],
     probado: ['probado', 'probado por mi', 'visitado', 'lo he probado', 'probado autor'],
+    imprescindible: ['imprescindible', 'imprescindibles'],
     verificado: ['verificado', 'comprobado', 'ultima visita', 'revisado', 'ultima comprobacion'],
     reserva: ['reserva', 'reservas', 'reservar'],
     foto: ['foto', 'imagen', 'photo', 'url foto'],
@@ -409,6 +410,8 @@ var window = globalThis;
         quePedir: get(r, 'que_pedir'),
         quePedirEn: get(r, 'que_pedir_en'),
         probado: /^(si|s|x|yes|y|1|true|ok)$/.test(norm(get(r, 'probado'))),
+        // Imprescindible: cualquier marca («sí», «x», «1»…) menos «no»
+        imprescindible: (function (v) { return !!v && !/^(no|n|0|false)$/.test(v); })(norm(get(r, 'imprescindible'))),
         verificado: parseDate(get(r, 'verificado')),
         reserva: bookingKey(get(r, 'reserva')),
         foto: /^https?:\/\/|^fotos\//i.test(get(r, 'foto')) ? get(r, 'foto') : '',
@@ -441,6 +444,7 @@ var window = globalThis;
       if (f.prices && f.prices.length && f.prices.indexOf(r.precio) < 0) continue;
       if (f.favs && !f.favs.has(r.id)) continue;
       if (f.onlyTried && !r.probado) continue;
+      if (f.onlyImp && !r.imprescindible) continue;
       if (f.onlyNew && !(r.fechaAlta && now - r.fechaAlta.getTime() <= newMs)) continue;
       if (f.bbox && (r.lat == null || r.lng < f.bbox[0] || r.lng > f.bbox[2] || r.lat < f.bbox[1] || r.lat > f.bbox[3])) continue;
       if (tokens.length) {
@@ -531,9 +535,9 @@ var window = globalThis;
   function iso(d) { return d instanceof Date && !isNaN(d) ? d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2) : (d || ''); }
   function dias(d) { return d instanceof Date && !isNaN(d) ? Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5) : 0; }
   var FICHA = ['id', 'nombre', 'coleccion', 'provincia', 'provCode', 'localidad', 'zona', 'lat', 'lng', 'tipoCocina', 'direccion', 'categorias',
-    'precio', 'nota', 'recomendadoPor', 'urlMaps', 'web', 'fechaAlta', 'notaEn', 'quePedir', 'quePedirEn', 'probado', 'verificado', 'reserva', 'foto', 'pendiente'];
+    'precio', 'nota', 'recomendadoPor', 'urlMaps', 'web', 'fechaAlta', 'notaEn', 'quePedir', 'quePedirEn', 'probado', 'verificado', 'reserva', 'foto', 'pendiente', 'imprescindible'];
   var TARJETA = ['id', 'nombre', 'coleccion', 'provincia', 'provCode', 'localidad', 'zona', 'lat', 'lng', 'tipoCocina', 'categorias',
-    'precio', 'probado', 'fechaAlta', 'urlMaps', 'quePedir', 'pendiente'];
+    'precio', 'probado', 'fechaAlta', 'urlMaps', 'quePedir', 'pendiente', 'imprescindible'];
   function pick(r, keys) {
     var o = {};
     keys.forEach(function (k) {
@@ -549,31 +553,32 @@ var window = globalThis;
   function diaNum(dia) { return Math.floor((dia ? Date.parse(dia + 'T00:00:00Z') : Date.now()) / 864e5); }
   function rotar(h, dn) { var x = (h ^ Math.imul(dn + 1, 2654435761)) >>> 0; x = Math.imul(x ^ (x >>> 15), 2246822507) >>> 0; return (x ^ (x >>> 13)) >>> 0; }
   function limpio(s) { return String(s).replace(/[\x1d\x1e\x1f\n\r]/g, ' '); }
-  // Los confirmados van antes que los pendientes (+16 supera a todo lo demás junto)
-  function riqueza(r, nuevo) { return (r.pendiente ? 0 : 16) + (r.probado ? 8 : 0) + (nuevo ? 4 : 0) + (r.quePedir ? 2 : 0) + (r.tipoCocina || r.categorias.length ? 1 : 0); }
+  // Los confirmados van antes que los pendientes (+64 supera a todo lo demás junto); después, los imprescindibles (+32)
+  function riqueza(r, nuevo) { return (r.pendiente ? 0 : 64) + (r.imprescindible ? 32 : 0) + (r.probado ? 8 : 0) + (nuevo ? 4 : 0) + (r.quePedir ? 2 : 0) + (r.tipoCocina || r.categorias.length ? 1 : 0); }
 
   // records: salida de TB.parseRestaurants. Devuelve el texto que guarda la hoja y lee el portero.
   function preparar(records, opts) {
     opts = opts || {};
     var now = opts.now || Date.now(), newMs = (opts.newDays || 45) * 864e5;
     var res = { v: 1, gen: new Date(now).toISOString(), total: records.length, personas: 0, nprovs: 0,
-      colls: {}, provs: {}, cats: {}, precios: {}, probados: 0, nuevos: 0 };
+      colls: {}, provs: {}, cats: {}, precios: {}, probados: 0, nuevos: 0, imprescindibles: 0 };
     var personas = {}, porProv = {}, cortos = [], largos = [];
     records.forEach(function (r) {
       var k = r.provCode || '_';
       var nuevo = !!(r.fechaAlta && now - r.fechaAlta.getTime() <= newMs);
       (porProv[k] = porProv[k] || []).push(pick(r, FICHA));
-      var p = res.provs[k] = res.provs[k] || { n: 0, cats: {}, precios: {}, probados: 0, nuevos: 0 };
+      var p = res.provs[k] = res.provs[k] || { n: 0, cats: {}, precios: {}, probados: 0, nuevos: 0, imprescindibles: 0 };
       p.n++;
       res.colls[r.coleccion] = (res.colls[r.coleccion] || 0) + 1;
       r.categorias.forEach(function (c) { p.cats[c] = (p.cats[c] || 0) + 1; res.cats[c] = (res.cats[c] || 0) + 1; });
       if (r.precio) { p.precios[r.precio] = (p.precios[r.precio] || 0) + 1; res.precios[r.precio] = (res.precios[r.precio] || 0) + 1; }
       if (r.probado) { p.probados++; res.probados++; }
+      if (r.imprescindible) { p.imprescindibles++; res.imprescindibles++; }
       if (nuevo) { p.nuevos++; res.nuevos++; }
       if (r.recomendadoPor) personas[TB.norm(r.recomendadoPor)] = 1;
-      // Cortos: 0 id · 1 prov · 2 lat · 3 lng · 4 precio · 5 probado · 6 días alta · 7 riqueza · 8 huella · 9 lista · 10 cocinas
+      // Cortos: 0 id · 1 prov · 2 lat · 3 lng · 4 precio · 5 probado · 6 días alta · 7 riqueza · 8 huella · 9 lista · 10 cocinas · 11 imprescindible
       cortos.push([r.id, k, r.lat == null ? '' : r.lat, r.lng == null ? '' : r.lng, r.precio || 0, r.probado ? 1 : 0, dias(r.fechaAlta),
-        riqueza(r, nuevo), huella(r.id), r.coleccion, limpio(r.categorias.join('|'))].join(CAMPO));
+        riqueza(r, nuevo), huella(r.id), r.coleccion, limpio(r.categorias.join('|')), r.imprescindible ? 1 : ''].join(CAMPO));
       // Largos (misma posición): 0 nombre · 1 texto · 2 tarjeta
       largos.push([limpio(r._name), limpio(r._text), JSON.stringify(pick(r, TARJETA))].join(CAMPO));
     });
@@ -676,6 +681,7 @@ var window = globalThis;
       if (p.prov && r[1] !== p.prov) return false;
       if (precios.length && precios.indexOf(+r[4]) < 0) return false;
       if (p.probados && r[5] !== '1') return false;
+      if (p.imp && r[11] !== '1') return false;
       if (p.nuevos && !(+r[6] && hoy - +r[6] <= diasNuevo)) return false;
       if (cats.length) { var rc = r[10].split('|'); for (var c = 0; c < cats.length; c++) if (rc.indexOf(cats[c]) >= 0) return true; return false; }
       return true;
@@ -933,7 +939,7 @@ var window = globalThis;
       nota: o.nota || '', recomendadoPor: o.recomendadoPor || '', urlMaps: o.urlMaps || '', web: o.web || '',
       fechaAlta: o.fechaAlta ? TB.parseDate(o.fechaAlta) : null, notaEn: o.notaEn || '', quePedir: o.quePedir || '', quePedirEn: o.quePedirEn || '',
       probado: !!o.probado, verificado: o.verificado ? TB.parseDate(o.verificado) : null, reserva: o.reserva || '', foto: o.foto || '',
-      pendiente: !!o.pendiente
+      pendiente: !!o.pendiente, imprescindible: !!o.imprescindible
     };
     if (!r.urlMaps) r.urlMaps = TB.mapsSearchUrl(r);
     r._name = TB.norm(r.nombre);
@@ -1107,7 +1113,7 @@ function lista(v) { return String(v || '').split('|').map(s => s.trim()).filter(
 function params(q) {
   return {
     q: (q.get('q') || '').slice(0, 80), cats: lista(q.get('cats')), precios: lista(q.get('precios')),
-    probados: q.get('probados') === '1', nuevos: q.get('nuevos') === '1', diasNuevo: +q.get('dias') || 45,
+    probados: q.get('probados') === '1', imp: q.get('imp') === '1', nuevos: q.get('nuevos') === '1', diasNuevo: +q.get('dias') || 45,
     coll: q.get('coll') || '', prov: q.get('prov') || '', lat: q.get('lat'), lng: q.get('lng'),
     orden: q.get('orden') || 'rel', n: +q.get('n') || 60, cerca: q.get('cerca') === '1'
   };

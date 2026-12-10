@@ -167,6 +167,7 @@
     que_pedir: ['que pedir', 'que_pedir', 'plato estrella', 'plato', 'pedir', 'especialidad'],
     que_pedir_en: ['que pedir en', 'que_pedir_en', 'what to order'],
     probado: ['probado', 'probado por mi', 'visitado', 'lo he probado', 'probado autor'],
+    imprescindible: ['imprescindible', 'imprescindibles'],
     verificado: ['verificado', 'comprobado', 'ultima visita', 'revisado', 'ultima comprobacion'],
     reserva: ['reserva', 'reservas', 'reservar'],
     foto: ['foto', 'imagen', 'photo', 'url foto'],
@@ -381,6 +382,8 @@
         quePedir: get(r, 'que_pedir'),
         quePedirEn: get(r, 'que_pedir_en'),
         probado: /^(si|s|x|yes|y|1|true|ok)$/.test(norm(get(r, 'probado'))),
+        // Imprescindible: cualquier marca («sí», «x», «1»…) menos «no»
+        imprescindible: (function (v) { return !!v && !/^(no|n|0|false)$/.test(v); })(norm(get(r, 'imprescindible'))),
         verificado: parseDate(get(r, 'verificado')),
         reserva: bookingKey(get(r, 'reserva')),
         foto: /^https?:\/\/|^fotos\//i.test(get(r, 'foto')) ? get(r, 'foto') : '',
@@ -413,6 +416,7 @@
       if (f.prices && f.prices.length && f.prices.indexOf(r.precio) < 0) continue;
       if (f.favs && !f.favs.has(r.id)) continue;
       if (f.onlyTried && !r.probado) continue;
+      if (f.onlyImp && !r.imprescindible) continue;
       if (f.onlyNew && !(r.fechaAlta && now - r.fechaAlta.getTime() <= newMs)) continue;
       if (f.bbox && (r.lat == null || r.lng < f.bbox[0] || r.lng > f.bbox[2] || r.lat < f.bbox[1] || r.lat > f.bbox[3])) continue;
       if (tokens.length) {

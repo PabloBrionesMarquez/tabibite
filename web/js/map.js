@@ -93,11 +93,12 @@
       });
       m = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat(coords);
     } else {
-      el.className = 'mk mk-pt' + (p.prem ? ' prem k-' + p.k : '') + (opts.isFav && opts.isFav(p.id) ? ' fav' : '') + (p.id === selectedId ? ' sel' : '');
-      el.innerHTML = '<i>' + (p.k === 'carretera' ? '<svg aria-hidden="true"><use href="#i-car"/></svg>' : forkSvg()) + '</i>';
+      el.className = 'mk mk-pt' + (p.prem ? ' prem k-' + p.k : '') + (p.imp ? ' imp' : '') + (opts.isFav && opts.isFav(p.id) ? ' fav' : '') + (p.id === selectedId ? ' sel' : '');
+      el.innerHTML = '<i>' + (p.k === 'carretera' ? '<svg aria-hidden="true"><use href="#i-car"/></svg>' : forkSvg()) + '</i>' +
+        (p.imp ? '<b class="mk-imp" aria-hidden="true"><svg><use href="#i-sello-f"/></svg></b>' : '');
       el.dataset.id = p.id;
       var lista = p.prem && TB.t ? ' · ' + TB.t('coll.' + p.k) : '';
-      el.title = p.name + lista;
+      el.title = p.name + lista + (p.imp && TB.t ? ' · ' + TB.t('imp') : '');
       el.setAttribute('role', 'button');
       el.setAttribute('aria-label', p.name + lista);
       el.addEventListener('click', function (e) { e.stopPropagation(); if (opts.onSelect) opts.onSelect(p.id); });
@@ -109,6 +110,8 @@
   function updateMarkers() {
     if (!map || !map.getSource('r') || !map.isSourceLoaded('r')) return;
     var feats = map.querySourceFeatures('r');
+    // Los imprescindibles van en su propia fuente, sin agrupar: siempre se ven sueltos, con su sello
+    if (map.getSource('ri') && map.isSourceLoaded('ri')) feats = feats.concat(map.querySourceFeatures('ri'));
     var next = {};
     for (var i = 0; i < feats.length; i++) {
       var f = feats[i], p = f.properties;
@@ -132,18 +135,26 @@
       type: 'FeatureCollection',
       features: records.filter(function (r) { return r.lat != null; }).map(function (r) {
         var k = r.coleccion || 'espana';
-        return { type: 'Feature', properties: { id: r.id, name: r.nombre, k: k, prem: k === 'espana' ? 0 : 1 }, geometry: { type: 'Point', coordinates: [r.lng, r.lat] } };
+        return { type: 'Feature', properties: { id: r.id, name: r.nombre, k: k, prem: k === 'espana' ? 0 : 1, imp: r.imprescindible ? 1 : 0 }, geometry: { type: 'Point', coordinates: [r.lng, r.lat] } };
       })
     };
   }
 
   var pendingData = null;
+  // [los demás (se agrupan en burbujas), los imprescindibles (siempre sueltos)]
+  function partir(gj) {
+    var a = [], b = [];
+    (gj ? gj.features : []).forEach(function (f) { (f.properties.imp ? b : a).push(f); });
+    return [{ type: 'FeatureCollection', features: a }, { type: 'FeatureCollection', features: b }];
+  }
   function setData(records) {
     var gj = toGeoJSON(records);
     clearBubbles(); pendingBubbles = null;
     if (!map || !map.getSource('r')) { pendingData = gj; return; }
     clearMarkers();
-    map.getSource('r').setData(gj);
+    var d = partir(gj);
+    map.getSource('r').setData(d[0]);
+    if (map.getSource('ri')) map.getSource('ri').setData(d[1]);
   }
 
   // Vista de España: una burbuja por provincia con su número de sitios (sin cargar la lista)
@@ -153,6 +164,7 @@
     if (!map || !map.getSource('r')) { pendingBubbles = items; pendingData = null; return; }
     clearMarkers(); clearBubbles();
     map.getSource('r').setData({ type: 'FeatureCollection', features: [] });
+    if (map.getSource('ri')) map.getSource('ri').setData({ type: 'FeatureCollection', features: [] });
     items.forEach(function (it) {
       var el = document.createElement('div'), n = it.n, size = n < 10 ? 36 : n < 50 ? 42 : n < 200 ? 50 : 58;
       el.className = 'mk mk-cl mk-prov';
@@ -238,9 +250,12 @@
       if (opts.desktop) map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
       return new Promise(function (resolve) {
         map.on('load', function () {
-          map.addSource('r', { type: 'geojson', data: pendingData || { type: 'FeatureCollection', features: [] }, cluster: true, clusterRadius: 46, clusterMaxZoom: 12,
+          var ini = partir(pendingData);
+          map.addSource('r', { type: 'geojson', data: ini[0], cluster: true, clusterRadius: 46, clusterMaxZoom: 12,
             clusterProperties: { prem: ['+', ['get', 'prem']] } });
+          map.addSource('ri', { type: 'geojson', data: ini[1] });
           map.addLayer({ id: 'r-hit', type: 'circle', source: 'r', paint: { 'circle-radius': 1, 'circle-opacity': 0, 'circle-stroke-opacity': 0 } });
+          map.addLayer({ id: 'ri-hit', type: 'circle', source: 'ri', paint: { 'circle-radius': 1, 'circle-opacity': 0, 'circle-stroke-opacity': 0 } });
           pendingData = null;
           if (pendingBubbles) { setBubbles(pendingBubbles); pendingBubbles = null; }
           map.on('render', updateMarkers);
