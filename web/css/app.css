@@ -236,6 +236,12 @@ button.tag.lista{cursor:pointer;font-family:inherit;line-height:inherit}
 
 .detail{position:fixed;z-index:30;bottom:var(--tabbar);max-height:80vh;overflow-y:auto;padding-bottom:20px;animation:up .22s ease-out;overscroll-behavior:contain;transition:transform .2s ease-out}
 .detail.arrastre{transition:none}
+/* Al bajar por una ficha larga, arriba queda una barra con el nombre, Guardar y cerrar */
+.d-barra{position:sticky;top:-8px;height:0;z-index:4;margin:0 -20px}
+.d-barra-in{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:2px;padding:6px 10px 6px 20px;background:rgba(255,255,255,.97);border-bottom:1px solid var(--line);box-shadow:0 8px 16px -12px rgba(15,23,42,.35);opacity:0;transform:translateY(-8px);pointer-events:none;transition:opacity .15s ease-out,transform .15s ease-out}
+.d-barra-in b{flex:1;min-width:0;font-size:16px;font-weight:800;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.detail.pegada:not(.mini) .d-barra-in{opacity:1;transform:none;pointer-events:auto}
+.detail.mini .d-barra{display:none}
 /* Botones de la ficha en una sola fila: Google Maps (el principal), Web y Compartir */
 .d-actions{position:sticky;bottom:-20px;z-index:1;display:flex;gap:8px;align-items:stretch;margin:16px -20px 0;padding:12px 20px 14px;background:#fff;box-shadow:0 -10px 16px -12px rgba(15,23,42,.18)}
 .d-actions .btn-primary{flex:1;width:auto;min-width:0;min-height:52px;margin-top:0;padding:0 12px;font-size:15.5px;white-space:nowrap}
@@ -286,7 +292,9 @@ button.tag.lista{cursor:pointer;font-family:inherit;line-height:inherit}
 .d-resena{margin:14px 0 0;padding:11px 14px 10px;background:#fff;border:1px solid var(--line);border-left:3px solid var(--blue);border-radius:12px}
 .d-resena-tit{display:flex;align-items:center;gap:5px;font-size:12.5px;color:var(--ink-3)}
 .d-resena-tit b{color:var(--ink-2);font-weight:700}
-.d-resena-txt{margin:6px 0 0;font-size:14.5px;line-height:1.45;color:var(--ink);white-space:pre-line;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:9;-webkit-box-orient:vertical;overflow:hidden}
+.d-resena-txt{margin:6px 0 0;font-size:14.5px;line-height:1.45;color:var(--ink);white-space:pre-line;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
+.d-resena.abierta .d-resena-txt{display:block;-webkit-line-clamp:unset;overflow:visible}
+.d-resena-mas{margin:6px 14px 0 0;padding:0;border:0;background:none;font:inherit;font-size:13.5px;font-weight:700;color:var(--ink-2);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .d-resena-x{display:inline-flex;align-items:center;gap:4px;margin-top:6px;font-size:13.5px;font-weight:700;color:var(--blue-d);text-decoration:none}
 .d-resena-x svg{width:14px;height:14px}
 .d-by a{font-weight:600;text-decoration:none}
@@ -430,6 +438,7 @@ button.tag.lista{cursor:pointer;font-family:inherit;line-height:inherit}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 
 /* ---------- Escritorio ---------- */
+@media (min-width:900px){.d-barra{top:-18px}}
 @media (min-width:900px){
   :root{--tabbar:0px}
   body{background:#fff}

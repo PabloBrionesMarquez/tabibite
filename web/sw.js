@@ -1,6 +1,6 @@
 /* TabiBite — service worker: la app abre sin conexión y guarda la última lista descargada.
    Sube VERSION cada vez que publiques cambios en el código para que los móviles se actualicen. */
-var VERSION = 'tb-v44';
+var VERSION = 'tb-v45';
 var SHELL = [
   './', 'index.html', 'css/app.css', 'js/config.js', 'js/provinces.js', 'js/core.js', 'js/datos.js', 'js/i18n.js', 'js/store.js', 'js/map.js', 'js/app.js',
   'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css', 'vendor/pmtiles.js', 'data/basemap.json',

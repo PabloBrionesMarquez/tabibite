@@ -158,6 +158,7 @@
 <!-- Ficha del restaurante (hoja inferior en móvil, tarjeta flotante en escritorio) -->
 <article class="detail" id="detail" role="dialog" aria-modal="false" aria-labelledby="dName" hidden>
   <button class="grab d-grab" id="dGrab" type="button" aria-expanded="false"></button>
+  <div class="d-barra" aria-hidden="true"><div class="d-barra-in"><b id="dBarraNom"></b><button class="icon-btn" id="dBarraFav" type="button" tabindex="-1"><svg><use href="#i-heart"/></svg></button><button class="icon-btn" id="dBarraX" type="button" tabindex="-1"><svg><use href="#i-x"/></svg></button></div></div>
   <img class="d-photo" id="dPhoto" alt="" hidden>
   <div class="d-head">
     <div>
@@ -177,6 +178,7 @@
   <figure class="d-resena" id="dResena" hidden>
     <figcaption class="d-resena-tit"><b id="dResenaTit"></b><span id="dResenaFecha"></span></figcaption>
     <blockquote class="d-resena-txt" id="dResenaTxt"></blockquote>
+    <button class="d-resena-mas" id="dResenaMas" type="button" hidden data-i18n="resena.mas">Leer entera</button>
     <a class="d-resena-x" id="dResenaX" target="_blank" rel="noopener"><span data-i18n="resena.leer">Leer en X</span><svg aria-hidden="true"><use href="#i-ext"/></svg></a>
   </figure>
   <p class="d-by" id="dBy" hidden></p>
