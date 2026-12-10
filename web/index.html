@@ -157,12 +157,12 @@
 
 <!-- Ficha del restaurante (hoja inferior en móvil, tarjeta flotante en escritorio) -->
 <article class="detail" id="detail" role="dialog" aria-modal="false" aria-labelledby="dName" hidden>
-  <div class="grab" aria-hidden="true"></div>
+  <button class="grab d-grab" id="dGrab" type="button" aria-expanded="false"></button>
   <img class="d-photo" id="dPhoto" alt="" hidden>
   <div class="d-head">
     <div>
       <h2 id="dName"></h2>
-      <p class="d-where" id="dWhere"></p>
+      <p class="d-where"><span id="dWhere"></span><button class="d-mas" id="dMas" type="button" aria-expanded="false"><span data-i18n="verMas">Ver más</span><svg aria-hidden="true"><use href="#i-chev"/></svg></button></p>
       <p class="d-addr" id="dAddr" hidden></p>
     </div>
     <div class="d-head-btns">
@@ -176,12 +176,11 @@
   <div class="d-block d-note" id="dNote" hidden></div>
   <p class="d-by" id="dBy" hidden></p>
   <div class="d-actions">
-    <a class="btn-primary" id="dMaps" target="_blank" rel="noopener"><span data-i18n="openMaps">Abrir en Google Maps</span><svg><use href="#i-ext"/></svg></a>
-    <div class="d-row">
-      <a class="btn-sec" id="dWeb" target="_blank" rel="noopener"><svg><use href="#i-globe"/></svg><span id="dWebLabel">Web</span></a>
-      <button class="btn-sec" id="dShare"><svg><use href="#i-share"/></svg><span data-i18n="share">Compartir</span></button>
-    </div>
+    <a class="btn-primary" id="dMaps" target="_blank" rel="noopener"><span data-i18n="mapsBtn">Google Maps</span><svg><use href="#i-ext"/></svg></a>
+    <a class="btn-ic" id="dWeb" target="_blank" rel="noopener"><svg><use href="#i-globe"/></svg><span id="dWebLabel">Web</span></a>
+    <button class="btn-ic" id="dShare" type="button"><svg><use href="#i-share"/></svg><span data-i18n="share">Compartir</span></button>
   </div>
+  <button class="d-cerca" id="dCerca" type="button" hidden><svg aria-hidden="true"><use href="#i-pin"/></svg><span id="dCercaLabel"></span><svg class="d-cerca-chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
   <p class="d-checked" id="dChecked" hidden></p>
   <button class="d-report" id="dReport" type="button"><svg><use href="#i-flag"/></svg><span data-i18n="report"></span></button>
   <a class="d-tip" id="dTip" target="_blank" rel="noopener" hidden><svg><use href="#i-beer"/></svg><span data-i18n="tipDetail"></span></a>

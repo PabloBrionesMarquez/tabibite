@@ -180,6 +180,13 @@
     map.easeTo({ center: [lng, lat], zoom: mode === 'tiles' ? zoom : Math.min(zoom, 12.5), padding: padding || pad(), duration: 650 });
   }
 
+  // Si el punto queda fuera de la zona visible (p. ej., tapado por la ficha), mueve el mapa lo justo para verlo, sin cambiar el zoom
+  function asegurar(lng, lat, padding) {
+    if (!map || lng == null || lat == null) return;
+    var p = map.project([lng, lat]), c = map.getContainer(), w = c.clientWidth, h = c.clientHeight;
+    if (p.x >= padding.left && p.x <= w - padding.right && p.y >= padding.top && p.y <= h - padding.bottom) return;
+    map.easeTo({ center: [lng, lat], padding: padding, duration: 450 });
+  }
   function select(id) {
     selectedId = id;
     document.querySelectorAll('.mk-pt.sel').forEach(function (el) { el.classList.remove('sel'); });
@@ -250,7 +257,7 @@
   }
 
   TB.Map = {
-    init: init, setData: setData, setBubbles: setBubbles, select: select, fitBbox: fitBbox, flyTo: flyTo, showUser: showUser, showPlace: showPlace, refreshFavs: refreshFavs,
+    init: init, setData: setData, setBubbles: setBubbles, select: select, fitBbox: fitBbox, flyTo: flyTo, asegurar: asegurar, showUser: showUser, showPlace: showPlace, refreshFavs: refreshFavs,
     resize: function () { if (map) map.resize(); },
     getBounds: function () { if (!map) return null; var b = map.getBounds(); return [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]; },
     getZoom: function () { return map ? map.getZoom() : 0; },

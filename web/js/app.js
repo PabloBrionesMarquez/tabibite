@@ -518,7 +518,11 @@
     $('#dMaps').href = r.urlMaps;
     paintWebBtn(r);
     paintFavBtn(id);
-    var el = $('#detail'); el.hidden = false; if (!o.keepScroll) el.scrollTop = 0;
+    paintCerca(r);
+    var el = $('#detail'), abierta = !el.hidden;
+    // En el móvil, viendo el mapa, primero la mini ficha; desde la lista, Guardados o un enlace, la completa
+    ponerModo(o.modo || (abierta && (o.keepScroll || o.refresh) ? (el.classList.contains('mini') ? 'mini' : 'full') : S.view === 'map' ? 'mini' : 'full'));
+    el.hidden = false; if (!o.keepScroll) el.scrollTop = 0;
     document.querySelectorAll('.card.sel').forEach(function (c) { c.classList.remove('sel'); });
     document.querySelectorAll('.card[data-id="' + CSS.escape(id) + '"]').forEach(function (c) { c.classList.add('sel'); });
     TB.Map.select(id);
@@ -527,10 +531,86 @@
     if (o.refresh) return;
     if (o.fly && r.lat != null && S.mapReady && (isDesktop() || S.view === 'map')) {
       requestAnimationFrame(function () {
-        var p = isDesktop() ? { top: 60, bottom: 60, left: 420, right: 60 } : { top: (cb() || 166) + 10, bottom: el.offsetHeight + 10, left: 30, right: 30 };
+        var p = isDesktop() ? { top: 60, bottom: 60, left: 420, right: 60 } : paddingFicha();
         TB.Map.flyTo(r.lng, r.lat, Math.max(TB.Map.getZoom(), 14.5), p);
       });
-    }
+    } else if (!isDesktop() && S.view === 'map') verPin(r);
+  }
+  /* ---------- Mini ficha y ficha completa (móvil) ---------- */
+  // Zona del mapa que queda a la vista entre el buscador y la ficha (el pin se dibuja por encima de su punto)
+  function paddingFicha() {
+    var m = $('#map').getBoundingClientRect(), d = $('#detail').getBoundingClientRect(), arriba = Math.max(0, cb() - m.top);
+    var abajo = $('#detail').hidden ? 0 : Math.max(0, m.bottom - d.top);
+    return { top: arriba + 56, bottom: abajo + 18, left: 30, right: 30 };
+  }
+  // Al tocar un pin, que no se quede debajo de la ficha
+  function verPin(r) {
+    if (r.lat == null || !S.mapReady) return;
+    requestAnimationFrame(function () { TB.Map.asegurar(r.lng, r.lat, paddingFicha()); });
+  }
+  function ponerModo(m) {
+    var el = $('#detail'), mini = m === 'mini' && !isDesktop();
+    el.classList.toggle('mini', mini);
+    var g = $('#dGrab'); g.setAttribute('aria-expanded', String(!mini)); g.setAttribute('aria-label', t(mini ? 'ficha.ampliar' : 'ficha.reducir'));
+    $('#dMas').setAttribute('aria-expanded', String(!mini));
+  }
+  function ampliarFicha() {
+    var el = $('#detail'); if (el.hidden || !el.classList.contains('mini')) return;
+    ponerModo('full'); el.scrollTop = 0;
+  }
+  function reducirFicha() {
+    var el = $('#detail'); if (el.hidden || isDesktop() || el.classList.contains('mini')) return;
+    ponerModo('mini'); el.scrollTop = 0;
+    var r = S.byId[S.selected]; if (r && S.view === 'map') verPin(r);
+  }
+  // Arrastrar: en la mini ficha, hacia arriba la amplía y hacia abajo la cierra; en la completa, desde el asa o la cabecera, hacia abajo la reduce
+  function setupFichaArrastre() {
+    var el = $('#detail'), y0 = null, dy = 0, pid = null, movido = false, sinClick = false;
+    var soltar = function () { y0 = null; pid = null; el.classList.remove('arrastre'); el.style.transform = ''; };
+    el.addEventListener('pointerdown', function (e) {
+      if (isDesktop() || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      if (e.target.closest('a, button:not(.d-grab), input, textarea, select')) return;
+      var mini = el.classList.contains('mini');
+      if (!mini && !(e.target.closest('.d-grab, .d-head') && el.scrollTop <= 0)) return;
+      y0 = e.clientY; dy = 0; pid = e.pointerId; movido = false;
+      if (e.pointerType === 'mouse') e.preventDefault();   // que el ratón no empiece a seleccionar o arrastrar el texto
+    });
+    el.addEventListener('pointermove', function (e) {
+      if (y0 == null || e.pointerId !== pid) return;
+      dy = e.clientY - y0;
+      if (!movido && Math.abs(dy) > 8) { movido = true; el.classList.add('arrastre'); try { el.setPointerCapture(pid); } catch (x) { /* sin captura */ } }
+      if (movido) el.style.transform = 'translateY(' + Math.max(dy, -28) + 'px)';
+    });
+    el.addEventListener('pointerup', function (e) {
+      if (y0 == null || e.pointerId !== pid) return;
+      var d = dy, mov = movido, mini = el.classList.contains('mini');
+      soltar();
+      if (!mov) return;
+      sinClick = true; setTimeout(function () { sinClick = false; }, 400);
+      if (mini) { if (d < -30) ampliarFicha(); else if (d > 60) closeDetail(); }
+      else if (d > 60) reducirFicha();
+    });
+    el.addEventListener('pointercancel', soltar);
+    // Tocar la mini ficha (fuera de los botones) abre la completa; después de arrastrar no cuenta como toque
+    el.addEventListener('click', function (e) {
+      if (sinClick) { e.preventDefault(); e.stopPropagation(); return; }
+      if (!isDesktop() && el.classList.contains('mini') && !e.target.closest('a, button')) ampliarFicha();
+    }, true);
+  }
+  // «Más sitios en Labajos y alrededores»: busca el pueblo del sitio, con lo que hay cerca
+  function paintCerca(r) {
+    var b = $('#dCerca'), L = r.localidad && r.coleccion !== 'portugal' && r.coleccion !== 'italia' ? r.localidad : '';
+    b.hidden = !L;
+    if (L) $('#dCercaLabel').textContent = t('ficha.cerca', { lugar: L });
+  }
+  function verAlrededor() {
+    var r = S.byId[S.selected]; if (!r || !r.localidad) return;
+    var L = r.localidad;
+    closeDetail();
+    if (S.view === 'favs') setView('list');
+    S.prov = ''; S.coll = ''; S.bbox = null; S.nearOpen = false;
+    $('#q').value = L; $('#btnClear').hidden = false;
+    submitSearch();
   }
   function closeDetail() {
     if ($('#detail').hidden) return;
@@ -1166,7 +1246,7 @@
     if (h === 'vista-25' || h === 'vista-beta') { location.reload(); return false; }   // lo aplica store.js al cargar
     if (h.indexOf('r-') === 0 && h.length > 2) {
       if (!isDesktop()) setView('map');
-      openDetail(h.slice(2), { fly: true });
+      openDetail(h.slice(2), { fly: true, modo: 'full' });   // quien abre un enlace viene a por ese sitio: ficha completa
       return true;
     }
     if (h.indexOf('p-') === 0) { var p = provBySlug(h.slice(2)); if (p) { selectProv(p.code, { instant: first }); return true; } }
@@ -1217,6 +1297,10 @@
       m.addEventListener('click', function (e) { if (e.target === m || e.target.closest('[data-close]')) m.hidden = true; });
     });
     $('#dClose').addEventListener('click', closeDetail);
+    $('#dGrab').addEventListener('click', function () { if ($('#detail').classList.contains('mini')) ampliarFicha(); else reducirFicha(); });
+    $('#dMas').addEventListener('click', ampliarFicha);
+    $('#dCerca').addEventListener('click', verAlrededor);
+    setupFichaArrastre();
     $('#dTags').addEventListener('click', function (e) {
       var b = e.target.closest('[data-coll]'); if (!b) return;
       // La lista entera: sin lo que estuviera escrito en el buscador

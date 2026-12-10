@@ -223,9 +223,36 @@ button.tag.lista{cursor:pointer;font-family:inherit;line-height:inherit}
 .list-pane .list{transition:opacity .15s}
 .list-pane.loading .list{opacity:.45}
 
-.detail{position:fixed;z-index:30;bottom:var(--tabbar);max-height:68vh;overflow-y:auto;padding-bottom:20px;animation:up .22s ease-out;overscroll-behavior:contain}
-.d-actions{position:sticky;bottom:-20px;z-index:1;margin:16px -20px 0;padding:12px 20px 14px;background:#fff;box-shadow:0 -10px 16px -12px rgba(15,23,42,.18)}
-.d-actions .btn-primary{margin-top:0}
+.detail{position:fixed;z-index:30;bottom:var(--tabbar);max-height:80vh;overflow-y:auto;padding-bottom:20px;animation:up .22s ease-out;overscroll-behavior:contain;transition:transform .2s ease-out}
+.detail.arrastre{transition:none}
+/* Botones de la ficha en una sola fila: Google Maps (el principal), Web y Compartir */
+.d-actions{position:sticky;bottom:-20px;z-index:1;display:flex;gap:8px;align-items:stretch;margin:16px -20px 0;padding:12px 20px 14px;background:#fff;box-shadow:0 -10px 16px -12px rgba(15,23,42,.18)}
+.d-actions .btn-primary{flex:1;width:auto;min-width:0;min-height:52px;margin-top:0;padding:0 12px;font-size:15.5px;white-space:nowrap}
+.btn-ic{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:76px;min-height:52px;padding:4px 4px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--ink);font:inherit;font-size:12px;font-weight:600;line-height:1.15;text-decoration:none;cursor:pointer}
+.btn-ic span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.btn-ic svg{width:19px;height:19px}
+.btn-ic:hover{background:var(--bg)}
+.btn-ic.off{color:var(--ink-3);background:var(--bg);border-style:dashed;cursor:default}
+.btn-ic.off:hover{background:var(--bg)}
+/* Asa de la ficha: tocarla o arrastrarla la amplía o la reduce (zona táctil más grande que la raya) */
+.d-grab{display:block;position:relative;padding:0;border:0;cursor:pointer;touch-action:none}
+.d-grab::after{content:'';position:absolute;inset:-12px -40px -8px}
+.d-mas{display:none}
+.d-cerca{display:flex;align-items:center;gap:10px;width:100%;margin:14px 0 0;padding:12px 14px;border-radius:14px;background:var(--blue-50);border:1px solid var(--blue-100);color:var(--blue-d);font:inherit;font-size:14.5px;font-weight:700;text-align:left;cursor:pointer}
+.d-cerca span{flex:1;min-width:0}
+.d-cerca svg{flex:none;width:19px;height:19px}
+.d-cerca:hover{background:var(--blue-100)}
+/* Mini ficha (móvil, al tocar un pin): solo lo esencial; tocarla o subirla abre la ficha completa */
+.detail.mini{overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+.detail:not(.mini) .d-head{touch-action:none}
+.detail.mini .d-photo,.detail.mini .d-addr,.detail.mini .d-tried.pend,.detail.mini .d-block,.detail.mini .d-by,.detail.mini .d-checked,.detail.mini .d-report,.detail.mini .d-tip,.detail.mini .d-cerca{display:none!important}
+.detail.mini .grab{margin-bottom:10px}
+.detail.mini .d-head h2{font-size:19px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.detail.mini .d-where{margin-top:2px}
+.detail.mini .d-mas{display:inline-flex;align-items:center;gap:1px;margin-left:8px;padding:0;border:0;background:none;color:var(--blue-d);font:inherit;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap}
+.detail.mini .d-mas svg{width:15px;height:15px}
+.detail.mini .tags{max-height:29px;overflow:hidden;margin-top:8px}
+.detail.mini .d-actions{position:static;margin:12px 0 0;padding:0;box-shadow:none}
 @keyframes up{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
 .d-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
 .d-head h2{margin:0;font-size:22px;line-height:1.2;font-weight:800;letter-spacing:-.02em}
@@ -243,7 +270,6 @@ button.tag.lista{cursor:pointer;font-family:inherit;line-height:inherit}
 .d-checked{margin:12px 0 0;text-align:center;font-size:12.5px;color:var(--ink-3)}
 .d-by{margin:10px 0 0;font-size:13.5px;color:var(--ink-2)}
 .d-by a{font-weight:600;text-decoration:none}
-.d-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .btn-sec{display:flex;align-items:center;justify-content:center;gap:7px;min-height:46px;border-radius:12px;border:1px solid var(--line);background:#fff;font-weight:600;font-size:14.5px;color:var(--ink);text-decoration:none}
 .btn-sec:hover{background:var(--bg)}
 .btn-sec svg{width:18px;height:18px}
