@@ -508,8 +508,10 @@ var window = globalThis;
   // Si la pestaña se llama como una provincia (o Portugal, Italia, Paradas de carretera) y la fila no dice
   // provincia o lista, se toma del nombre de la pestaña. Así vale tanto una pestaña por provincia como una sola.
   function unirPestanas(tabs) {
-    var claves = ['nombre', 'coleccion', 'provincia'], filas = [], omitidas = [];
+    var claves = ['nombre', 'coleccion', 'provincia'], filas = [], omitidas = [], resenas = [];
     tabs.forEach(function (tab) {
+      // La pestaña de reseñas no es una lista: de ella solo salen las reseñas con la casilla marcada
+      if (ES_RESENAS.test(TB.norm(tab.nombre))) { resenas = resenas.concat(leerResenas(tab.valores)); omitidas.push(tab.nombre); return; }
       if (esPrivada(tab.nombre)) { omitidas.push(tab.nombre); return; }
       var vals = (tab.valores || []).filter(function (r) { return r.some(function (c) { return String(c).trim(); }); });
       if (vals.length < 2) return;
@@ -528,14 +530,69 @@ var window = globalThis;
     });
     var out = [claves.map(function (k) { return k.replace(/_/g, ' '); })];
     filas.forEach(function (o) { out.push(claves.map(function (k) { return o[k] == null ? '' : String(o[k]); })); });
-    return { filas: out, omitidas: omitidas };
+    return { filas: out, omitidas: omitidas, resenas: resenas };
+  }
+
+  /* ---------- Reseñas de Pablo en X ---------- */
+  // Pestaña «Cambios · reseñas»: casilla ¿Publicar?, Sitio, Provincia, Lista, Tuit (enlace), Fecha y Texto en la web.
+  var ES_RESENAS = /rese[nñ]as?\b/;
+  var URL_TUIT = /^https:\/\/(x|twitter)\.com\/[A-Za-z0-9_]{1,15}\/status\/\d{5,25}$/;
+  function textoResena(t) {
+    t = String(t == null ? '' : t).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+    return t.length > 700 ? t.slice(0, 699).replace(/\s+\S*$/, '') + '…' : t;
+  }
+  function leerResenas(valores) {
+    var vals = valores || [], out = [];
+    if (vals.length < 2) return out;
+    var col = {}, quien = {
+      publicar: /publicar/, sitio: /^(sitio|nombre)$/, provincia: /^provincia$/, lista: /^lista$/,
+      pueblo: /^(pueblo|localidad)$/, tuit: /^(tuit|tweet|enlace)/, fecha: /^fecha$/, web: /texto en la web/, texto: /^texto/ };
+    vals[0].forEach(function (h, i) {
+      var n = TB.norm(h);
+      Object.keys(quien).forEach(function (k) { if (col[k] == null && quien[k].test(n)) col[k] = i; });
+    });
+    if (col.publicar == null || col.sitio == null || col.tuit == null) return out;
+    var c = function (r, k) { return col[k] == null ? '' : String(r[col[k]] == null ? '' : r[col[k]]).trim(); };
+    vals.slice(1).forEach(function (r) {
+      if (!/^(true|verdadero|si|x|1|yes|ok)$/.test(TB.norm(c(r, 'publicar')))) return;
+      var u = c(r, 'tuit').replace(/\?.*$/, ''), t = textoResena(c(r, 'web') || c(r, 'texto'));
+      if (!c(r, 'sitio') || !URL_TUIT.test(u) || !t) return;
+      var f = TB.parseDate(c(r, 'fecha').replace(/^'/, ''));
+      out.push({ nombre: c(r, 'sitio'), provincia: c(r, 'provincia'), pueblo: c(r, 'pueblo'), lista: c(r, 'lista'), u: u, t: t, f: f ? iso(f) : '' });
+    });
+    return out;
+  }
+  // Une las reseñas marcadas a sus sitios (mismo nombre y provincia). Si hay dos sitios con el mismo nombre en la provincia,
+  // gana el que no está pendiente y luego el del mismo pueblo. Un sitio con reseña cuenta como probado.
+  function ponerResenas(records, resenas) {
+    var clave = function (nombre, code) { return TB.norm(nombre) + '|' + (code || ''); };
+    var porClave = {}, puestas = 0, sinSitio = [];
+    (records || []).forEach(function (r) { var k = clave(r.nombre, r.provCode); (porClave[k] = porClave[k] || []).push(r); });
+    (resenas || []).forEach(function (x) {
+      var p = x.provincia ? TB.findProvince(x.provincia) : null, cands = porClave[clave(x.nombre, p ? p.code : '')];
+      if (!cands) { sinSitio.push(x.nombre); return; }
+      var pueblo = TB.norm(x.pueblo), mejor = null, nota = -1;
+      cands.forEach(function (r) {
+        var n = (r.pendiente ? 0 : 2) + (pueblo && TB.norm(r.localidad) === pueblo ? 1 : 0) - (r.resena ? 4 : 0);
+        if (n > nota) { nota = n; mejor = r; }
+      });
+      if (mejor.resena) return;   // ese sitio ya tiene su reseña (la primera marcada)
+      mejor.resena = { t: x.t, u: x.u, f: x.f };
+      mejor.probado = true; puestas++;
+    });
+    return { puestas: puestas, sinSitio: sinSitio };
+  }
+  // Lo que llega a la web: solo si tiene texto y un enlace a un tuit
+  function resenaValida(o) {
+    if (!o || typeof o !== 'object' || !URL_TUIT.test(String(o.u || '')) || !o.t) return null;
+    return { t: textoResena(o.t), u: String(o.u), f: /^\d{4}-\d{2}-\d{2}$/.test(o.f || '') ? o.f : '' };
   }
 
   /* ---------- Preparar ---------- */
   function iso(d) { return d instanceof Date && !isNaN(d) ? d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2) : (d || ''); }
   function dias(d) { return d instanceof Date && !isNaN(d) ? Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5) : 0; }
   var FICHA = ['id', 'nombre', 'coleccion', 'provincia', 'provCode', 'localidad', 'zona', 'lat', 'lng', 'tipoCocina', 'direccion', 'categorias',
-    'precio', 'nota', 'recomendadoPor', 'urlMaps', 'web', 'fechaAlta', 'notaEn', 'quePedir', 'quePedirEn', 'probado', 'verificado', 'reserva', 'foto', 'pendiente', 'imprescindible'];
+    'precio', 'nota', 'recomendadoPor', 'urlMaps', 'web', 'fechaAlta', 'notaEn', 'quePedir', 'quePedirEn', 'probado', 'verificado', 'reserva', 'foto', 'pendiente', 'imprescindible', 'resena'];
   var TARJETA = ['id', 'nombre', 'coleccion', 'provincia', 'provCode', 'localidad', 'zona', 'lat', 'lng', 'tipoCocina', 'categorias',
     'precio', 'probado', 'fechaAlta', 'urlMaps', 'quePedir', 'pendiente', 'imprescindible'];
   function pick(r, keys) {
@@ -939,7 +996,7 @@ var window = globalThis;
       nota: o.nota || '', recomendadoPor: o.recomendadoPor || '', urlMaps: o.urlMaps || '', web: o.web || '',
       fechaAlta: o.fechaAlta ? TB.parseDate(o.fechaAlta) : null, notaEn: o.notaEn || '', quePedir: o.quePedir || '', quePedirEn: o.quePedirEn || '',
       probado: !!o.probado, verificado: o.verificado ? TB.parseDate(o.verificado) : null, reserva: o.reserva || '', foto: o.foto || '',
-      pendiente: !!o.pendiente, imprescindible: !!o.imprescindible
+      pendiente: !!o.pendiente, imprescindible: !!o.imprescindible, resena: resenaValida(o.resena)
     };
     if (!r.urlMaps) r.urlMaps = TB.mapsSearchUrl(r);
     r._name = TB.norm(r.nombre);
@@ -970,7 +1027,7 @@ var window = globalThis;
     return o;
   }
 
-  TB.Datos = { limpiarAviso: limpiarAviso, unirPestanas: unirPestanas, esPrivada: esPrivada, preparar: preparar, Motor: Motor, hidratar: hidratar, MAX: MAX,
+  TB.Datos = { limpiarAviso: limpiarAviso, unirPestanas: unirPestanas, ponerResenas: ponerResenas, resenaValida: resenaValida, esPrivada: esPrivada, preparar: preparar, Motor: Motor, hidratar: hidratar, MAX: MAX,
     lanzamiento: lanzamiento,
     cargarLugares: cargarLugares, RADIO: RADIO,
     huella: huella, rotar: rotar, diaNum: diaNum, tarjeta: function (r) { return pick(r, TARJETA); } };

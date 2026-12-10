@@ -256,7 +256,7 @@ button.tag.lista{cursor:pointer;font-family:inherit;line-height:inherit}
 /* Mini ficha (móvil, al tocar un pin): solo lo esencial; tocarla o subirla abre la ficha completa */
 .detail.mini{overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
 .detail:not(.mini) .d-head{touch-action:none}
-.detail.mini .d-photo,.detail.mini .d-addr,.detail.mini .d-tried.pend,.detail.mini .d-note,.detail.mini .d-by,.detail.mini .d-checked,.detail.mini .d-report,.detail.mini .d-tip,.detail.mini .d-cerca{display:none!important}
+.detail.mini .d-photo,.detail.mini .d-addr,.detail.mini .d-tried.pend,.detail.mini .d-note,.detail.mini .d-resena,.detail.mini .d-by,.detail.mini .d-checked,.detail.mini .d-report,.detail.mini .d-tip,.detail.mini .d-cerca{display:none!important}
 .detail.mini .grab{margin-bottom:10px}
 .detail.mini .d-head h2{font-size:19px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .detail.mini .d-where{margin-top:2px}
@@ -283,6 +283,12 @@ button.tag.lista{cursor:pointer;font-family:inherit;line-height:inherit}
 .d-tried svg{width:15px;height:15px}
 .d-checked{margin:12px 0 0;text-align:center;font-size:12.5px;color:var(--ink-3)}
 .d-by{margin:10px 0 0;font-size:13.5px;color:var(--ink-2)}
+.d-resena{margin:14px 0 0;padding:11px 14px 10px;background:#fff;border:1px solid var(--line);border-left:3px solid var(--blue);border-radius:12px}
+.d-resena-tit{display:flex;align-items:center;gap:5px;font-size:12.5px;color:var(--ink-3)}
+.d-resena-tit b{color:var(--ink-2);font-weight:700}
+.d-resena-txt{margin:6px 0 0;font-size:14.5px;line-height:1.45;color:var(--ink);white-space:pre-line;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:9;-webkit-box-orient:vertical;overflow:hidden}
+.d-resena-x{display:inline-flex;align-items:center;gap:4px;margin-top:6px;font-size:13.5px;font-weight:700;color:var(--blue-d);text-decoration:none}
+.d-resena-x svg{width:14px;height:14px}
 .d-by a{font-weight:600;text-decoration:none}
 .btn-sec{display:flex;align-items:center;justify-content:center;gap:7px;min-height:46px;border-radius:12px;border:1px solid var(--line);background:#fff;font-weight:600;font-size:14.5px;color:var(--ink);text-decoration:none}
 .btn-sec:hover{background:var(--bg)}

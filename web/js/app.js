@@ -472,6 +472,18 @@
     if (!text) { el.hidden = true; return; }
     el.innerHTML = '<b>' + esc(label) + '</b>' + esc(text); el.hidden = false;
   }
+  // Tu reseña en X: el texto del tuit, la fecha y el enlace (el tuit no se incrusta: sin rastreo ni cookies de X)
+  function paintResena(r) {
+    var box = $('#dResena'), x = r.resena;
+    if (!x || !x.t || !/^https:\/\/(x|twitter)\.com\//.test(x.u || '')) { box.hidden = true; return; }
+    $('#dResenaTit').textContent = t('resena.tit');
+    var f = x.f ? TB.parseDate(x.f) : null;
+    $('#dResenaFecha').textContent = f ? ' · ' + f.toLocaleDateString(TB.lang === 'en' ? 'en-GB' : 'es-ES', { month: 'short', year: 'numeric' }) : '';
+    $('#dResenaTxt').textContent = x.t;
+    $('#dResenaTxt').lang = 'es';
+    $('#dResenaX').href = x.u;
+    box.hidden = false;
+  }
   function openDetail(id, o) {
     o = o || {};
     var r = S.byId[id];
@@ -508,8 +520,9 @@
     $('#dTags').innerHTML = tags; $('#dTags').hidden = !tags;
     setBlock($('#dOrder'), t('whatToOrder'), orderOf(r));
     setBlock($('#dNote'), t('whyGo'), noteOf(r));
-    // «Ver más» solo si la ficha completa enseña algo más que la mini: foto, por qué ir, probado, quién lo recomendó o un «qué pedir» largo
-    $('#dMas').hidden = !(r.foto || noteOf(r) || r.probado || r.recomendadoPor || (orderOf(r) || '').length > 40);
+    paintResena(r);
+    // «Ver más» solo si la ficha completa enseña algo más que la mini: foto, por qué ir, probado, tu reseña, quién lo recomendó o un «qué pedir» largo
+    $('#dMas').hidden = !(r.foto || noteOf(r) || r.probado || r.resena || r.recomendadoPor || (orderOf(r) || '').length > 40);
     var by = $('#dBy');
     if (r.recomendadoPor) {
       var handle = /^@\w+$/.test(r.recomendadoPor) ? r.recomendadoPor.slice(1) : '';
