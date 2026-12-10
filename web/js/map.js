@@ -94,15 +94,16 @@
       m = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat(coords);
     } else {
       el.className = 'mk mk-pt' + (p.prem ? ' prem k-' + p.k : '') + (p.imp ? ' imp' : '') + (opts.isFav && opts.isFav(p.id) ? ' fav' : '') + (p.id === selectedId ? ' sel' : '');
-      el.innerHTML = '<i>' + (p.k === 'carretera' ? '<svg aria-hidden="true"><use href="#i-car"/></svg>' : forkSvg()) + '</i>' +
-        (p.imp ? '<b class="mk-imp" aria-hidden="true"><svg><use href="#i-sello-f"/></svg></b>' : '');
+      var ico = p.k === 'carretera' ? '<svg aria-hidden="true"><use href="#i-car"/></svg>' : forkSvg();
+      // Imprescindible: el pin tiene forma de sello (el de la marca) y es algo más grande
+      el.innerHTML = p.imp ? '<i><svg class="fondo" aria-hidden="true"><use href="#i-sello-pin"/></svg>' + ico.replace('<svg ', '<svg class="ico" ') + '</i>' : '<i>' + ico + '</i>';
       el.dataset.id = p.id;
       var lista = p.prem && TB.t ? ' · ' + TB.t('coll.' + p.k) : '';
       el.title = p.name + lista + (p.imp && TB.t ? ' · ' + TB.t('imp') : '');
       el.setAttribute('role', 'button');
       el.setAttribute('aria-label', p.name + lista);
       el.addEventListener('click', function (e) { e.stopPropagation(); if (opts.onSelect) opts.onSelect(p.id); });
-      m = new maplibregl.Marker({ element: el, anchor: 'center', offset: [0, -20] }).setLngLat(coords);
+      m = new maplibregl.Marker({ element: el, anchor: 'center', offset: p.imp ? [0, -8] : [0, -20] }).setLngLat(coords);
     }
     return m;
   }

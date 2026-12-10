@@ -871,9 +871,17 @@
       return '<button class="prov-btn' + (n ? '' : ' zero') + '" data-prov="' + p.code + '">' + esc(p.name) + '<small>' + n + '</small></button>';
     }).join('') || '<p class="empty">' + esc(t('noMatches')) + '</p>';
   }
+  // Si lo buscado era un pueblo o una ciudad (p. ej., «Coimbra»), elegir una provincia o una lista lo quita:
+  // si no, la web seguía enseñando lo de alrededor de ese pueblo con el botón de la provincia puesto.
+  // Un texto que no es un sitio («arroz») se queda y filtra dentro de la provincia.
+  function olvidarLugar() {
+    if (!S.q || !S.lugar) return;
+    S.q = ''; S.lugar = null; $('#q').value = ''; $('#btnClear').hidden = true;
+  }
   function selectProv(code, o) {
     o = o || {};
     var p = provByCode(code); if (!p) return;
+    olvidarLugar();
     S.prov = code; S.coll = ''; S.bbox = null; S.nearOpen = false;
     closeModals(); hideWelcome();
     setHash('p-' + TB.slug(p.name));
@@ -883,6 +891,7 @@
   }
   function selectColl(k, o) {
     o = o || {};
+    olvidarLugar();
     S.coll = k; S.prov = ''; S.bbox = null; S.nearOpen = false;
     closeModals(); hideWelcome();
     setHash('c-' + k);
