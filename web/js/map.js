@@ -148,8 +148,22 @@
     (gj ? gj.features : []).forEach(function (f) { (f.properties.imp ? b : a).push(f); });
     return [{ type: 'FeatureCollection', features: a }, { type: 'FeatureCollection', features: b }];
   }
+  // Sitio abierto que no está entre los puntos del mapa (p. ej., desde el buscador o un enlace con la vista de España):
+  // se dibuja su pin suelto, con su sello si es imprescindible, para que el mapa no se quede vacío
+  var idsEnMapa = {}, soloMk = null, soloId = null;
+  function quitarSolo() { if (soloMk) soloMk.remove(); soloMk = null; soloId = null; }
+  function mostrarSolo(r) {
+    quitarSolo();
+    if (!map || !r || r.lat == null || r.lng == null) return;
+    var k = r.coleccion || 'espana';
+    soloMk = makeMarker({ id: r.id, name: r.nombre, k: k, prem: k === 'espana' ? 0 : 1, imp: r.imprescindible ? 1 : 0 }, [r.lng, r.lat]);
+    soloMk.getElement().classList.add('solo');
+    soloMk.addTo(map); soloId = r.id;
+  }
   function setData(records) {
     var gj = toGeoJSON(records);
+    idsEnMapa = {}; gj.features.forEach(function (f) { idsEnMapa[f.properties.id] = 1; });
+    if (soloId && idsEnMapa[soloId]) quitarSolo();
     clearBubbles(); pendingBubbles = null;
     if (!map || !map.getSource('r')) { pendingData = gj; return; }
     clearMarkers();
@@ -168,6 +182,7 @@
   function abbr(n) { return n >= 1000 ? (Math.round(n / 100) / 10).toString().replace('.', ',') + 'k' : String(n); }
   function tamBurbuja(n) { return n < 10 ? 36 : n < 50 ? 42 : n < 200 ? 50 : 58; }
   function setBubbles(items) {
+    idsEnMapa = {};
     if (!map || !map.getSource('r')) { pendingBubbles = items; pendingData = null; return; }
     clearMarkers(); clearBubbles();
     map.getSource('r').setData({ type: 'FeatureCollection', features: [] });
@@ -237,8 +252,10 @@
     if (p.x >= padding.left && p.x <= w - padding.right && p.y >= padding.top && p.y <= h - padding.bottom) return;
     map.easeTo({ center: [lng, lat], padding: padding, duration: 450 });
   }
-  function select(id) {
+  function select(id, rec) {
     selectedId = id;
+    if (id && rec && !idsEnMapa[id]) { if (soloId !== id) mostrarSolo(rec); else soloMk.getElement().classList.add('sel'); }
+    else quitarSolo();
     document.querySelectorAll('.mk-pt.sel').forEach(function (el) { el.classList.remove('sel'); });
     if (id) document.querySelectorAll('.mk-pt[data-id="' + CSS.escape(id) + '"]').forEach(function (el) { el.classList.add('sel'); });
   }

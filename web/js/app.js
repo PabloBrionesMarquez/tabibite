@@ -544,7 +544,7 @@
     el.hidden = false; if (!o.keepScroll) el.scrollTop = 0;
     document.querySelectorAll('.card.sel').forEach(function (c) { c.classList.remove('sel'); });
     document.querySelectorAll('.card[data-id="' + CSS.escape(id) + '"]').forEach(function (c) { c.classList.add('sel'); });
-    TB.Map.select(id);
+    TB.Map.select(id, r);
     setHash('r-' + id);
     updatePills();
     if (o.refresh) return;
