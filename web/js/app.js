@@ -304,7 +304,7 @@
     if (S.coll) h.push(chip(collLabel(S.coll, true), 'data-chip="lists"', true, 'prem', 'i-x'));
     else if (hasColls.length) h.push(chip(t('chip.lists'), 'data-chip="lists"', false, 'prem', 'i-star'));
     if (isDesktop()) h.push(chip(t('chip.favs'), 'data-chip="favs"', S.onlyFavs, '', S.onlyFavs ? 'i-heart-f' : 'i-heart'));
-    if (hasImp) h.push(chip(t('chip.imp'), 'data-chip="imp"', S.onlyImp, 'imp', 'i-sello', t('chip.impTitle')));
+    if (hasImp) h.push(chip(t('chip.imp'), 'data-chip="imp"', S.onlyImp, 'imp', 'i-logo', t('chip.impTitle')));
     if (hasTried) h.push(chip(t('chip.tried'), 'data-chip="tried"', S.onlyTried, '', 'i-check', t('chip.triedTitle')));
     if (hasNew) h.push(chip(t('chip.new'), 'data-chip="new"', S.onlyNew));
     if (S.bbox) h.push(chip(t('chip.bbox'), 'data-chip="bbox"', true, '', 'i-x'));
@@ -350,7 +350,7 @@
   /* ---------- Etiquetas ---------- */
   function tagsHtml(r, d, full) {
     var tags = [], k = r.coleccion || 'espana';
-    if (r.imprescindible) tags.push('<span class="tag imp" title="' + esc(t('chip.impTitle')) + '"><svg><use href="#i-sello"/></svg>' + esc(t('imp')) + '</span>');
+    if (r.imprescindible) tags.push('<span class="tag imp" title="' + esc(t('chip.impTitle')) + '"><svg><use href="#i-logo"/></svg>' + esc(t('imp')) + '</span>');
     if (k !== 'espana' && TB.COLLECTIONS[k]) {
       var lab = collLabel(k), icono = FLAG[k] ? '<svg><use href="#' + FLAG[k] + '"/></svg>' : '';
       if (full) tags.push('<button class="tag lista" data-coll="' + esc(k) + '" title="' + esc(t('lista.ver', { x: lab })) + '">' + icono + esc(lab) + '</button>');

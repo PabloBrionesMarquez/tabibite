@@ -6,7 +6,7 @@
   var SPAIN = [-9.6, 35.9, 4.4, 43.9];
   var CANARIAS = [-18.2, 27.6, -13.4, 29.5];
   var map = null, opts = {}, markers = {}, onScreen = {}, selectedId = null, userMarker = null, mode = 'none';
-  var bubbleMk = [], pendingBubbles = null;
+  var bubbleMk = {}, bubbleOn = {}, conBurbujas = false, pendingBubbles = null;
 
   function timeoutFetch(url, ms) {
     var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -95,15 +95,15 @@
     } else {
       el.className = 'mk mk-pt' + (p.prem ? ' prem k-' + p.k : '') + (p.imp ? ' imp' : '') + (opts.isFav && opts.isFav(p.id) ? ' fav' : '') + (p.id === selectedId ? ' sel' : '');
       var ico = p.k === 'carretera' ? '<svg aria-hidden="true"><use href="#i-car"/></svg>' : forkSvg();
-      // Imprescindible: el pin tiene forma de sello (el de la marca) y es algo más grande
-      el.innerHTML = p.imp ? '<i><svg class="fondo" aria-hidden="true"><use href="#i-sello-pin"/></svg>' + ico.replace('<svg ', '<svg class="ico" ') + '</i>' : '<i>' + ico + '</i>';
+      // Imprescindible: el pin es el sello de TabiBite (el logo, recto, como un sello de carta)
+      el.innerHTML = p.imp ? '<i><svg class="sello-tb" aria-hidden="true"><use href="#i-logo"/></svg></i>' : '<i>' + ico + '</i>';
       el.dataset.id = p.id;
       var lista = p.prem && TB.t ? ' · ' + TB.t('coll.' + p.k) : '';
       el.title = p.name + lista + (p.imp && TB.t ? ' · ' + TB.t('imp') : '');
       el.setAttribute('role', 'button');
       el.setAttribute('aria-label', p.name + lista);
       el.addEventListener('click', function (e) { e.stopPropagation(); if (opts.onSelect) opts.onSelect(p.id); });
-      m = new maplibregl.Marker({ element: el, anchor: 'center', offset: p.imp ? [0, -8] : [0, -20] }).setLngLat(coords);
+      m = new maplibregl.Marker({ element: el, anchor: 'center', offset: p.imp ? [0, -6] : [0, -20] }).setLngLat(coords);
     }
     return m;
   }
@@ -158,25 +158,62 @@
     if (map.getSource('ri')) map.getSource('ri').setData(d[1]);
   }
 
-  // Vista de España: una burbuja por provincia con su número de sitios (sin cargar la lista)
-  function clearBubbles() { bubbleMk.forEach(function (m) { m.remove(); }); bubbleMk = []; }
+  // Vista de España: una burbuja por provincia con su número de sitios (sin cargar la lista).
+  // Las provincias que no caben juntas se agrupan en una burbuja con la suma; al acercar el mapa se van separando.
+  function clearBubbles() {
+    for (var k in bubbleOn) bubbleOn[k].remove();
+    bubbleMk = {}; bubbleOn = {}; conBurbujas = false;
+    if (map && map.getSource('rb')) map.getSource('rb').setData({ type: 'FeatureCollection', features: [] });
+  }
   function abbr(n) { return n >= 1000 ? (Math.round(n / 100) / 10).toString().replace('.', ',') + 'k' : String(n); }
+  function tamBurbuja(n) { return n < 10 ? 36 : n < 50 ? 42 : n < 200 ? 50 : 58; }
   function setBubbles(items) {
     if (!map || !map.getSource('r')) { pendingBubbles = items; pendingData = null; return; }
     clearMarkers(); clearBubbles();
     map.getSource('r').setData({ type: 'FeatureCollection', features: [] });
     if (map.getSource('ri')) map.getSource('ri').setData({ type: 'FeatureCollection', features: [] });
-    items.forEach(function (it) {
-      var el = document.createElement('div'), n = it.n, size = n < 10 ? 36 : n < 50 ? 42 : n < 200 ? 50 : 58;
-      el.className = 'mk mk-cl mk-prov';
-      el.style.width = el.style.height = size + 'px';
-      el.textContent = abbr(n);
-      el.title = it.name;
-      el.setAttribute('role', 'button');
-      el.setAttribute('aria-label', it.label || it.name);
-      el.addEventListener('click', function (e) { e.stopPropagation(); if (opts.onBubble) opts.onBubble(it.code); });
-      bubbleMk.push(new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([it.lng, it.lat]).addTo(map));
-    });
+    conBurbujas = true;
+    map.getSource('rb').setData({ type: 'FeatureCollection', features: items.map(function (it) {
+      return { type: 'Feature', properties: { code: it.code, name: it.name, n: it.n, label: it.label || it.name }, geometry: { type: 'Point', coordinates: [it.lng, it.lat] } };
+    }) });
+    updateBubbles();
+  }
+  function burbuja(p, coords) {
+    var el = document.createElement('div'), n = p.n, grupo = !!p.cluster, size = tamBurbuja(n) + (grupo ? 4 : 0);
+    el.className = 'mk mk-cl mk-prov' + (grupo ? ' mk-grupo' : '');
+    el.style.width = el.style.height = size + 'px';
+    el.textContent = abbr(n);
+    el.setAttribute('role', 'button');
+    if (grupo) {
+      var txt = TB.t ? TB.t('bubble.grupo', { n: TB.fmtInt ? TB.fmtInt(n) : n, k: p.point_count }) : n;
+      el.title = txt; el.setAttribute('aria-label', txt);
+      el.addEventListener('click', function (e) {
+        e.stopPropagation();
+        // MapLibre 5 devuelve una promesa (las versiones viejas usaban la función de vuelta); si falla, se acerca un poco igualmente
+        var ir = function (z) { map.easeTo({ center: coords, zoom: Math.min(Math.max(z == null ? 0 : z + 0.3, map.getZoom() + 1.2), 9), duration: 500 }); };
+        try {
+          var pr = map.getSource('rb').getClusterExpansionZoom(p.cluster_id, function (err, z) { if (!err) ir(z); });
+          if (pr && pr.then) pr.then(ir, function () { ir(); });
+        } catch (er) { ir(); }
+      });
+    } else {
+      el.title = p.name; el.setAttribute('aria-label', p.label || p.name);
+      el.addEventListener('click', function (e) { e.stopPropagation(); if (opts.onBubble) opts.onBubble(p.code); });
+    }
+    return new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat(coords);
+  }
+  function updateBubbles() {
+    if (!conBurbujas || !map || !map.getSource('rb') || !map.isSourceLoaded('rb')) return;
+    var feats = map.querySourceFeatures('rb'), next = {};
+    for (var i = 0; i < feats.length; i++) {
+      var f = feats[i], p = f.properties, key = p.cluster ? 'g' + p.cluster_id : 'b' + p.code;
+      if (next[key]) continue;
+      var m = bubbleMk[key] || (bubbleMk[key] = burbuja(p, f.geometry.coordinates));
+      next[key] = m;
+      if (!bubbleOn[key]) m.addTo(map);
+    }
+    for (var k in bubbleOn) if (!next[k]) bubbleOn[k].remove();
+    bubbleOn = next;
   }
 
   function pad() { return opts.getPadding ? opts.getPadding() : { top: 40, bottom: 40, left: 40, right: 40 }; }
@@ -255,11 +292,16 @@
           map.addSource('r', { type: 'geojson', data: ini[0], cluster: true, clusterRadius: 46, clusterMaxZoom: 12,
             clusterProperties: { prem: ['+', ['get', 'prem']] } });
           map.addSource('ri', { type: 'geojson', data: ini[1] });
+          // Provincias de la vista de España: en el móvil se agrupan más, porque hay menos sitio
+          map.addSource('rb', { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, cluster: true,
+            clusterRadius: window.innerWidth < 760 ? 30 : 40, clusterMaxZoom: 7, clusterProperties: { n: ['+', ['get', 'n']] } });
+          map.addLayer({ id: 'rb-hit', type: 'circle', source: 'rb', paint: { 'circle-radius': 1, 'circle-opacity': 0, 'circle-stroke-opacity': 0 } });
           map.addLayer({ id: 'r-hit', type: 'circle', source: 'r', paint: { 'circle-radius': 1, 'circle-opacity': 0, 'circle-stroke-opacity': 0 } });
           map.addLayer({ id: 'ri-hit', type: 'circle', source: 'ri', paint: { 'circle-radius': 1, 'circle-opacity': 0, 'circle-stroke-opacity': 0 } });
           pendingData = null;
           if (pendingBubbles) { setBubbles(pendingBubbles); pendingBubbles = null; }
           map.on('render', updateMarkers);
+          map.on('render', updateBubbles);
           map.on('click', function () { if (opts.onMapClick) opts.onMapClick(); });
           ['dragstart', 'zoomstart'].forEach(function (ev) {
             map.on(ev, function (e) { if (e.originalEvent && opts.onUserMove) opts.onUserMove(); });
