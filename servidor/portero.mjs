@@ -1253,6 +1253,62 @@ async function recibirAviso(request, env, origen, valido) {
   return respuesta('{"ok":true}', 200, origen, sinCache);
 }
 
+// ---------- Tarjeta de un sitio compartido: tabibite.com/r/<id> ----------
+// WhatsApp, X, Telegram… no leen lo que va detrás de «#», así que una ficha compartida como tabibite.com/#r-… salía
+// siempre con la tarjeta general. Ahora se comparte tabibite.com/r/<id>:
+//  - a los lectores de enlaces (los «robots» de WhatsApp, X…) se les da una página con la tarjeta de ESE sitio
+//    (nombre, pueblo, provincia; imprescindible / probado / recomendado por) y la imagen de TabiBite;
+//  - a las personas se las manda a la web con la ficha abierta (tabibite.com/#r-<id>).
+// Solo de los sitios públicos de la lista de España: un enlace nunca destapa un pendiente ni un sitio de una lista Plus.
+// Solo lectores de enlaces conocidos: los navegadores de dentro de las apps (Instagram, Facebook…) llevan otro nombre.
+// Si alguno se colara, la página que recibe tiene un enlace «Ver en TabiBite».
+const ROBOT = /facebookexternalhit|facebookcatalog|meta-externalagent|facebot|whatsapp|twitterbot|telegrambot|slackbot|linkedinbot|discordbot|pinterestbot|redditbot|applebot|googlebot|bingbot|skypeuripreview|vkshare|embedly|iframely|mastodon|bluesky|bsky|signal-|unfurl/i;
+const escHtml = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function textosTarjeta(r) {
+  const sitio = [r.zona, r.localidad].filter(Boolean).join(', ');
+  const prov = r.provincia && r.provincia !== r.localidad ? r.provincia : '';
+  const donde = sitio && prov ? sitio + ' (' + prov + ')' : (sitio || prov);
+  const titulo = r.nombre + (donde ? ' · ' + donde : '');
+  const d = [];
+  if (r.imprescindible) d.push('Imprescindible de TabiBite');
+  if (r.probado) d.push('Probado por @pbrionesmqz');
+  if (r.recomendadoPor) d.push('Recomendado por ' + String(r.recomendadoPor).slice(0, 80));
+  if (r.tipoCocina) d.push(String(r.tipoCocina).slice(0, 40));
+  const desc = (d.length ? d.join(' · ') + '. ' : '') + 'Dónde comer cuando viajas: la lista de @pbrionesmqz.';
+  return { titulo: titulo.slice(0, 120), desc: desc.slice(0, 280) };
+}
+async function tarjetaSitio(request, env, ctx, id) {
+  const base = origenes(env)[0] || 'https://tabibite.com';
+  const ir = destino => new Response(null, { status: 302, headers: { 'Location': destino, 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
+  if (!/^[a-z0-9ñ-]{1,90}$/.test(id)) return ir('/');
+  const robot = ROBOT.test(request.headers.get('User-Agent') || '');
+  // Las personas van directas a la ficha (la web la busca sola, también si el sitio ha cambiado de nombre)
+  if (!robot) return ir('/?ref=enlace#r-' + id);
+  const ip = request.headers.get('CF-Connecting-IP') || 'local';
+  if (dentroDelLimite(ip, 'tarjeta', 600)) return ir('/');
+  let m;
+  try { m = await motor(env, ctx); if (lanzado(env)) m = TB.Datos.lanzamiento(m, { ocultas: listasPronto(env), newDays: +env.DIAS_NUEVO || 45 }); }
+  catch (e) { return ir('/'); }
+  const r = m.sitio(id);
+  if (!r || r.pendiente || (r.coleccion && r.coleccion !== 'espana')) return ir('/');
+  const t = textosTarjeta(r), url = base + '/r/' + r.id, img = base + '/icons/og.png';
+  const html = '<!doctype html><html lang="es"><head><meta charset="utf-8">' +
+    '<title>' + escHtml(t.titulo) + ' · TabiBite</title>' +
+    '<meta name="description" content="' + escHtml(t.desc) + '">' +
+    '<meta property="og:type" content="website"><meta property="og:site_name" content="TabiBite"><meta property="og:locale" content="es_ES">' +
+    '<meta property="og:url" content="' + escHtml(url) + '">' +
+    '<meta property="og:title" content="' + escHtml(t.titulo) + '">' +
+    '<meta property="og:description" content="' + escHtml(t.desc) + '">' +
+    '<meta property="og:image" content="' + escHtml(img) + '"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">' +
+    '<meta property="og:image:alt" content="TabiBite · Dónde comer cuando viajas">' +
+    '<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="' + escHtml(t.titulo) + '">' +
+    '<meta name="twitter:description" content="' + escHtml(t.desc) + '"><meta name="twitter:image" content="' + escHtml(img) + '">' +
+    '<link rel="canonical" href="' + escHtml(url) + '">' +
+    '</head><body><h1>' + escHtml(r.nombre) + '</h1><p>' + escHtml(t.desc) + '</p>' +
+    '<p><a href="' + escHtml(base + '/#r-' + r.id) + '">Ver en TabiBite</a></p></body></html>';
+  return new Response(html, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=600', 'X-Robots-Tag': 'noindex' } });
+}
+
 export default {
   // Pueblos y ciudades para «Cerca de…» (en el servidor propio lo carga servidor.mjs al arrancar; sin él, solo localidades de la lista)
   cargarLugares(texto) { return TB.Datos.cargarLugares(texto); },
@@ -1268,6 +1324,10 @@ export default {
     if (request.method === 'POST' && url.pathname === '/v1/aviso') return recibirAviso(request, env, origen, valido);
     if (request.method === 'GET' && url.pathname === '/estado') return estado(env);
     if (request.method !== 'GET') return error('metodo', 405, valido ? origen : '');
+    if (url.pathname.startsWith('/r/')) {
+      let id = ''; try { id = decodeURIComponent(url.pathname.slice(3).replace(/\/+$/, '')); } catch (e) { /* enlace roto */ }
+      return tarjetaSitio(request, env, ctx, id);
+    }
     if (!url.pathname.startsWith('/v1/')) return new Response('Portero de la guía', { status: 404, headers: { 'X-Robots-Tag': 'noindex' } });
     // Solo responde a tu web: quien llame desde otro sitio o con un programa recibe un "no"
     if (!valido) return error('origen', 403, '');

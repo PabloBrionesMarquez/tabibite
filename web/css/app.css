@@ -184,6 +184,10 @@ button.tag.lista{cursor:pointer;font-family:inherit;line-height:inherit}
 .mk-pt i{display:grid;place-items:center;width:30px;height:30px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);background:var(--blue);border:2px solid #fff;box-shadow:0 3px 8px rgba(15,23,42,.3);transition:transform .15s,background .15s}
 .mk-pt svg{width:16px;height:16px;transform:rotate(45deg);color:#fff}
 .mk-pt.fav i{background:#e11d48}
+/* Guardado: corazón en vez de cuchillo y tenedor; seleccionado sigue rojo (con su halo rojo) */
+.mk-pt .ic-fav{display:none}.mk-pt.fav .ic-fav{display:block}.mk-pt.fav .ic-base{display:none}
+.mk-pt.fav.sel i,.mk-pt.fav.prem i,.mk-pt.fav.prem.sel i{background:#e11d48;border-color:#fff}.mk-pt.fav.prem svg{color:#fff}
+.mk-pt.fav.sel i,.mk-pt.fav.prem.sel i{box-shadow:0 0 0 8px rgba(225,29,72,.2),0 4px 12px rgba(15,23,42,.35)}
 /* Pin de un imprescindible: el sello de TabiBite, recto, con borde blanco para que se vea encima de cualquier cosa */
 .mk-pt.imp{width:36px;height:36px;z-index:1}
 .mk-pt.imp i,.mk-pt.imp.prem i,.mk-pt.imp.fav i,.mk-pt.imp.sel i{position:relative;width:36px;height:36px;background:none;border:0;border-radius:0;box-shadow:none;transform:none;

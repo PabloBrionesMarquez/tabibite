@@ -234,6 +234,8 @@
         az: byName
       }[sort];
       res.sort(cmp);
+      // El sitio elegido en el buscador va el primero de la lista de su provincia
+      if (opts.primero) { var ip = res.findIndex(function (x) { return x.r.id === opts.primero; }); if (ip > 0) res.unshift(res.splice(ip, 1)[0]); }
       S.total = d.total != null ? Math.max(d.total, res.length) : res.length;
       // «Cerca de…»: si lo buscado es un pueblo y caben en una página, después van los de alrededor (con la distancia al pueblo)
       S.lugar = S.q && d.lugar ? d.lugar : null;
@@ -318,10 +320,11 @@
       islas.forEach(function (i) { var on = S.isla === i.k; h.push(chip(i.name, 'data-chip="isla" data-v="' + i.k + '"', on, 'isla', on ? 'i-x' : '', t('chip.islaTitle', { n: TB.fmtInt(S.islaN[i.k]) }))); });
       h.push('<span class="chip-sep" aria-hidden="true"></span>');
     }
+    // Imprescindibles justo después de la provincia: es lo primero que se ve del carrusel, también en el móvil
+    if (hasImp) h.push(chip(t('chip.imp'), 'data-chip="imp"', S.onlyImp, 'imp', 'i-logo', t('chip.impTitle')));
     if (S.coll) h.push(chip(collLabel(S.coll, true), 'data-chip="lists"', true, 'prem', 'i-x'));
     else if (hasColls.length) h.push(chip(t('chip.lists'), 'data-chip="lists"', false, 'prem', 'i-star'));
     if (isDesktop()) h.push(chip(t('chip.favs'), 'data-chip="favs"', S.onlyFavs, '', S.onlyFavs ? 'i-heart-f' : 'i-heart'));
-    if (hasImp) h.push(chip(t('chip.imp'), 'data-chip="imp"', S.onlyImp, 'imp', 'i-logo', t('chip.impTitle')));
     if (hasTried) h.push(chip(t('chip.tried'), 'data-chip="tried"', S.onlyTried, '', 'i-check', t('chip.triedTitle')));
     if (hasNew) h.push(chip(t('chip.new'), 'data-chip="new"', S.onlyNew));
     if (S.bbox) h.push(chip(t('chip.bbox'), 'data-chip="bbox"', true, '', 'i-x'));
@@ -782,9 +785,13 @@
   /* ---------- Compartir ---------- */
   function enMarco() { try { return window.self !== window.top; } catch (e) { return true; } }
   // Enlace que se comparte: la ficha en la web publicada; si no se sabe (vista previa dentro de otra página), el de Google Maps.
+  // Los sitios públicos van como tabibite.com/r/<id>: así WhatsApp, X… enseñan la tarjeta de ese sitio (la pone el servidor).
+  // Los pendientes y los de listas Plus siguen con #r- (su tarjeta es la general: el enlace no destapa nada).
   function shareInfo(r) {
     var base = C.publicUrl || (/^https?:/.test(location.protocol) && !enMarco() ? location.origin + location.pathname : '');
-    return { url: base ? base + '#r-' + r.id : r.urlMaps, text: t('shareText', { name: r.nombre, where: whereText(r) }), title: r.nombre };
+    var conTarjeta = base && !r.pendiente && (!r.coleccion || r.coleccion === 'espana') && C.apiUrl === '/';   // solo con el portero en esta misma web
+    var url = !base ? r.urlMaps : conTarjeta ? base.replace(/\/[^\/]*$/, '') + '/r/' + encodeURIComponent(r.id) : base + '#r-' + r.id;
+    return { url: url, text: t('shareText', { name: r.nombre, where: whereText(r) }), title: r.nombre };
   }
   function copyText(s) {
     var fallback = function () {
@@ -945,7 +952,7 @@
     setHash(currentScopeHash());
     var cargada = TB.Store.cargada(code), isla = islaActiva(), caja = isla ? isla.bbox : p.bbox;
     if (!o.noFit && !cargada) TB.Map.fitBbox(caja, { instant: o.instant });
-    return applyFilters().then(function () { if (!o.noFit && S.prov === code) TB.Map.fitBbox(boundsOfResults(0, isla ? isla.bbox : null) || caja, { instant: o.instant || !cargada }); });
+    return applyFilters(o.primero ? { primero: o.primero } : undefined).then(function () { if (!o.noFit && S.prov === code) TB.Map.fitBbox(boundsOfResults(0, isla ? isla.bbox : null) || caja, { instant: o.instant || !cargada }); });
   }
   function selectColl(k, o) {
     o = o || {};
@@ -953,7 +960,7 @@
     S.coll = k; S.prov = ''; S.bbox = null; S.nearOpen = false;
     closeModals(); hideWelcome();
     setHash('c-' + k);
-    return applyFilters().then(function () { if (!o.noFit && S.coll === k) TB.Map.fitBbox(boundsOfResults(0, TB.COLLECTIONS[k].bbox) || TB.COLLECTIONS[k].bbox, { instant: o.instant }); });
+    return applyFilters(o.primero ? { primero: o.primero } : undefined).then(function () { if (!o.noFit && S.coll === k) TB.Map.fitBbox(boundsOfResults(0, TB.COLLECTIONS[k].bbox) || TB.COLLECTIONS[k].bbox, { instant: o.instant }); });
   }
   function boundsOfResults(maxN, dentro) {
     var pts = S.results.filter(function (x) { return x.r.lat != null && (!dentro || (x.r.lng >= dentro[0] && x.r.lat >= dentro[1] && x.r.lng <= dentro[2] && x.r.lat <= dentro[3])); });
@@ -1041,8 +1048,31 @@
     } else if (it.t === 'isla') {
       $('#q').value = ''; S.q = ''; $('#btnClear').hidden = true;
       var is = islaDe(it.v); if (is) selectProv(is.prov, { isla: is.k });
-    } else if (it.t === 'rest') { $('#q').blur(); openDetail(it.v, { fly: true }); }
+    } else if (it.t === 'rest') { $('#q').blur(); abrirDesdeBuscador(it.v); }
     else submitSearch();
+  }
+  // Un sitio elegido en el buscador. Si no está en la lista que se ve (p. ej. «cerca de ti» en Madrid y se elige
+  // uno de Valladolid), la lista pasa a su provincia, con él el primero: así lista, mapa y ficha cuentan lo mismo.
+  // Para volver a «cerca de ti», la × de la provincia. Con España entera (el inicio) no se toca nada.
+  function abrirDesdeBuscador(id) {
+    var enLista = S.scope === 'inicio' || S.results.some(function (x) { return x.r.id === id; });
+    if (enLista) return openDetail(id, { fly: true });
+    var seguir = function (r) {
+      var lista = r && r.coleccion && r.coleccion !== 'espana' && TB.COLLECTIONS[r.coleccion] ? r.coleccion : '';
+      if (!r || (!lista && (!r.provCode || !provByCode(r.provCode)))) return openDetail(id, { fly: true });
+      // Fuera lo que podría dejarlo fuera de la lista (búsqueda escrita, filtros, guardados)
+      S.q = ''; $('#q').value = ''; $('#btnClear').hidden = true; S.lugar = null;
+      S.cats = []; S.prices = []; S.onlyNew = false; S.onlyTried = false; S.onlyImp = false; S.onlyFavs = false;
+      // Los de una lista Plus (Portugal, carretera…) van a su lista; los demás, a su provincia
+      var p = lista ? selectColl(lista, { noFit: true, primero: r.id }) : selectProv(r.provCode, { noFit: true, primero: r.id });
+      openDetail(r.id, { fly: true });
+      if (p && p.then) p.then(function () { if (S.selected === r.id) TB.Map.select(r.id, r); });
+    };
+    if (S.byId[id]) return seguir(S.byId[id]);
+    TB.Store.sitio(id).then(function (rec) {
+      if (rec) { indexar([rec]); if (rec.id !== id) cambiarId(id, rec); }
+      seguir(rec && S.byId[rec.id]);
+    }, function () { openDetail(id, { fly: true }); });
   }
   function submitSearch() {
     $('#suggest').hidden = true;

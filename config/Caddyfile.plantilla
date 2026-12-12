@@ -31,6 +31,12 @@ __DOMINIO__ {
 			header_up X-Real-IP {remote_host}
 		}
 	}
+	# Ficha compartida (tabibite.com/r/<id>): el portero da la tarjeta del sitio a WhatsApp, X… y manda a las personas a la ficha
+	handle /r/* {
+		reverse_proxy 127.0.0.1:8787 {
+			header_up X-Real-IP {remote_host}
+		}
+	}
 	handle /estado {
 		reverse_proxy 127.0.0.1:8787 {
 			header_up X-Real-IP {remote_host}

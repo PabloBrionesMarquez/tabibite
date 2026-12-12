@@ -96,7 +96,9 @@
       el.className = 'mk mk-pt' + (p.prem ? ' prem k-' + p.k : '') + (p.imp ? ' imp' : '') + (opts.isFav && opts.isFav(p.id) ? ' fav' : '') + (p.id === selectedId ? ' sel' : '');
       var ico = p.k === 'carretera' ? '<svg aria-hidden="true"><use href="#i-car"/></svg>' : forkSvg();
       // Imprescindible: el pin es el sello de TabiBite (el logo, recto, como un sello de carta)
-      el.innerHTML = p.imp ? '<i><svg class="sello-tb" aria-hidden="true"><use href="#i-logo"/></svg></i>' : '<i>' + ico + '</i>';
+      // Guardado: el mismo pin con un corazón en vez del icono (se cambia solo con la clase «fav», sin rehacer el pin)
+      el.innerHTML = p.imp ? '<i><svg class="sello-tb" aria-hidden="true"><use href="#i-logo"/></svg></i>'
+        : '<i>' + ico.replace('<svg ', '<svg class="ic-base" ') + '<svg class="ic-fav" aria-hidden="true"><use href="#i-corazon"/></svg></i>';
       el.dataset.id = p.id;
       var lista = p.prem && TB.t ? ' · ' + TB.t('coll.' + p.k) : '';
       el.title = p.name + lista + (p.imp && TB.t ? ' · ' + TB.t('imp') : '');
